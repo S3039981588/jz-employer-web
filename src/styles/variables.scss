@@ -1,0 +1,62 @@
+:root {
+  // 主题色
+  --primary-color: #61D286;
+  --primary-light: rgba(97, 210, 134, 0.1);
+  --primary-lighter: rgba(97, 210, 134, 0.05);
+  --primary-dark: #57bd79;
+
+  // 文字颜色
+  --text-primary: #333333;
+  --text-regular: #666666;
+  --text-secondary: #999999;
+
+  // 边框颜色
+  --border-color: #e4e8eb;
+  --border-light: #f5f7fa;
+
+  // 背景色
+  --bg-color: #ffffff;
+  --bg-gray: #f5f7fa;
+
+  // 功能色
+  --success-color: #67C23A;
+  --warning-color: #E6A23C;
+  --danger-color: #F56C6C;
+  --info-color: #909399;
+
+  // 阴影
+  --box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+  --box-shadow-light: 0 2px 4px rgba(0, 0, 0, 0.05);
+  --box-shadow-dark: 0 4px 16px rgba(0, 0, 0, 0.15);
+}
+
+// SCSS 变量（用于计算）
+$primary-color: var(--primary-color);
+$primary-light: var(--primary-light);
+$primary-lighter: var(--primary-lighter);
+$primary-dark: var(--primary-dark);
+
+$text-primary: var(--text-primary);
+$text-regular: var(--text-regular);
+$text-secondary: var(--text-secondary);
+
+$border-color: var(--border-color);
+$border-light: var(--border-light);
+
+$bg-color: var(--bg-color);
+$bg-gray: var(--bg-gray);
+
+$success-color: var(--success-color);
+$warning-color: var(--warning-color);
+$danger-color: var(--danger-color);
+$info-color: var(--info-color);
+
+$box-shadow: var(--box-shadow);
+$box-shadow-light: var(--box-shadow-light);
+$box-shadow-dark: var(--box-shadow-dark);
+
+:export {
+  primaryColor: $primary-color;
+  primaryLight: $primary-light;
+  primaryDark: $primary-dark;
+} 

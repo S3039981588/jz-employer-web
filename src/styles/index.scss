@@ -1,0 +1,61 @@
+// Reset CSS
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+// Global CSS Variables
+:root {
+  // 主题色
+  --primary-color: #61D286;
+  --primary-light: rgba(97, 210, 134, 0.1);
+  --primary-lighter: rgba(97, 210, 134, 0.05);
+  --primary-dark: #57bd79;
+
+  // 文字颜色
+  --text-primary: #333333;
+  --text-regular: #666666;
+  --text-secondary: #999999;
+
+  // 边框颜色
+  --border-color: #e4e8eb;
+  --border-light: #f5f7fa;
+
+  // 背景色
+  --bg-color: #ffffff;
+  --bg-gray: #f5f7fa;
+
+  // 功能色
+  --success-color: #67C23A;
+  --warning-color: #E6A23C;
+  --danger-color: #F56C6C;
+  --info-color: #909399;
+
+  // 阴影
+  --box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+  --box-shadow-light: 0 2px 4px rgba(0, 0, 0, 0.05);
+  --box-shadow-dark: 0 4px 16px rgba(0, 0, 0, 0.15);
+}
+
+
+
+// Remove button styles
+button {
+  border: none;
+  background: none;
+  outline: none;
+  cursor: pointer;
+  padding: 0;
+}
+
+// Remove input styles
+input {
+  border: none;
+  outline: none;
+  background: none;
+  
+  &::placeholder {
+    color: var(--text-secondary);
+  }
+} 

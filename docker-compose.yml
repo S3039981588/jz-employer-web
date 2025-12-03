@@ -1,0 +1,278 @@
+
+volumes:
+  redis_data:
+  
+# 定义网络
+networks:
+  mynet:
+    external: true  # 使用外部已存在的网络，不创建新网络
+    name: mynet     # 指定网络名称（防止 Docker Compose 添加前缀）
+    # 注意：mynet 网络需要在运行 docker-compose 之前通过 deploy-multi.sh 脚本创建
+
+# 定义服务
+services:
+  # Django 服务
+  mydjango-1:
+    image: django_docker_test:v1
+    container_name: mydjango-1
+    expose:
+      - "8000"
+    environment:
+      - ENABLE_SCHEDULER=true
+    volumes:
+      - /data/app_updates:/var/mydjango/media/app_updates
+      - /data/logs/django/mydjango-1:/var/mydjango/logs
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "-O", "/dev/null", "http://localhost:8000/health/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: "none"
+    networks:
+      mynet:
+        ipv4_address: 172.18.0.2
+
+  mydjango-2:
+    image: django_docker_test:v1
+    container_name: mydjango-2
+    expose:
+      - "8000"
+    environment:
+      - ENABLE_SCHEDULER=false
+    volumes:
+      - /data/app_updates:/var/mydjango/media/app_updates
+      - /data/logs/django/mydjango-2:/var/mydjango/logs
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "-O", "/dev/null", "http://localhost:8000/health/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: "none"
+    networks:
+      mynet:
+        ipv4_address: 172.18.0.3
+
+  mydjango-3:
+    image: django_docker_test:v1
+    container_name: mydjango-3
+    expose:
+      - "8000"
+    environment:
+      - ENABLE_SCHEDULER=false
+    volumes:
+      - /data/app_updates:/var/mydjango/media/app_updates
+      - /data/logs/django/mydjango-3:/var/mydjango/logs
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "-O", "/dev/null", "http://localhost:8000/health/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: "none"
+    networks:
+      mynet:
+        ipv4_address: 172.18.0.6
+
+  # Go 广告跟踪服务
+  go-ad-track-1:
+    image: go-ad-track-service:v1
+    container_name: go-ad-track-1
+    # ports: # 注释掉端口映射，仅供 Nginx 容器访问
+    #   - "8001:8001"
+    expose: # 仅在 Docker 内部网络暴露端口
+      - "8001"
+    environment:
+      # 应用环境
+      - ENV=production
+      - PORT=8001
+      
+      # 日志配置
+      - LOG_DIR=/data/logs/go
+      - LOG_LEVEL=warn
+      
+      # 数据库配置 - 使用 host.docker.internal 访问宿主机 MySQL
+      - DB_HOST=10.0.0.14
+      - DB_PORT=3306
+      - DB_USER=django_mysql
+      - DB_PASSWORD=p@ssw0rd
+      - DB_NAME=django_project1
+      
+      # 默认数据库配置
+      - DEFAULT_DB_HOST=10.0.0.16
+      - DEFAULT_DB_PORT=3306
+      - DEFAULT_DB_USER=django_mysql
+      - DEFAULT_DB_PASSWORD=p@ssw0rd
+      - DEFAULT_DB_NAME=django_project1
+    volumes:
+      # 挂载日志目录到宿主机（每个实例独立的日志目录）
+      - /data/logs/go/go-ad-track-1:/data/logs/go
+    restart: unless-stopped
+    logging:
+      driver: "none"
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "-O", "/dev/null", "http://localhost:8001/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    networks:
+      mynet:
+        ipv4_address: 172.18.0.7  # 指定固定 IP
+
+  go-ad-track-2:
+    image: go-ad-track-service:v1
+    container_name: go-ad-track-2
+    # ports: # 注释掉端口映射，仅供 Nginx 容器访问
+    #   - "8002:8001"
+    expose: # 仅在 Docker 内部网络暴露端口
+      - "8001"
+    environment:
+      # 应用环境
+      - ENV=production
+      - PORT=8001
+      
+      # 日志配置
+      - LOG_DIR=/data/logs/go
+      - LOG_LEVEL=warn
+      
+      # 数据库配置 - 使用 host.docker.internal 访问宿主机 MySQL
+      - DB_HOST=10.0.0.14
+      - DB_PORT=3306
+      - DB_USER=django_mysql
+      - DB_PASSWORD=p@ssw0rd
+      - DB_NAME=django_project1
+      
+      # 默认数据库配置
+      - DEFAULT_DB_HOST=10.0.0.16
+      - DEFAULT_DB_PORT=3306
+      - DEFAULT_DB_USER=django_mysql
+      - DEFAULT_DB_PASSWORD=p@ssw0rd
+      - DEFAULT_DB_NAME=django_project1
+    volumes:
+      # 挂载日志目录到宿主机（每个实例独立的日志目录）
+      - /data/logs/go/go-ad-track-2:/data/logs/go
+    restart: unless-stopped
+    logging:
+      driver: "none"
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "-O", "/dev/null", "http://localhost:8001/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    networks:
+      mynet:
+        ipv4_address: 172.18.0.5  # 指定固定 IP
+
+  # 数据中间件服务
+  mydatamid:
+    image: mydatamid:latest
+    container_name: mydatamid
+    ports:
+      - "7998:80"
+      - "7999:443"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-k", "https://localhost/"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    networks:
+      mynet:
+        ipv4_address: 172.18.0.8
+
+  # Nginx 服务（依赖所有后端服务）
+  mynginx:
+    image: nginx_web:v1
+    container_name: mynginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /data/www:/var/www
+      - /data/app_updates:/var/www/media
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "--quiet", "--tries=1", "--timeout=2", "http://127.0.0.1/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: "none"
+    depends_on:
+      mydjango-1:
+        condition: service_healthy
+      mydjango-2:
+        condition: service_healthy
+      mydjango-3:
+        condition: service_healthy
+      go-ad-track-1:
+        condition: service_healthy
+      go-ad-track-2:
+        condition: service_healthy
+    networks:
+      mynet:
+        ipv4_address: 172.18.0.4
+
+  java-api-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: java-api-service:latest
+    container_name: java-api-service
+    restart: unless-stopped
+    environment:
+      - SPRING_PROFILES_ACTIVE=prod
+      - JAVA_OPTS=-Xms512m -Xmx1024m -XX:+UseG1GC -XX:MaxGCPauseMillis=200
+      # 明确指定Redis配置，确保使用正确的host
+      - SPRING_REDIS_HOST=172.18.1.9
+      - SPRING_REDIS_PORT=6379
+      - SPRING_REDIS_PASSWORD=Wangbx@123
+      # 数据库配置（如果需要在docker-compose中覆盖）
+      # - SPRING_DATASOURCE_PRIMARY_URL=jdbc:mysql://mysql:3306/django_project1?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false
+      # - SPRING_DATASOURCE_PRIMARY_USERNAME=django_mysql
+      # - SPRING_DATASOURCE_PRIMARY_PASSWORD=p@ssw0rd
+    volumes:
+      - /data/logs/java:/app/logs
+    networks:
+      mynet:
+        ipv4_address: 172.18.1.1
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "--quiet", "--tries=1", "http://localhost:8080/api/actuator/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 40s
+    # 确保Redis先启动
+    depends_on:
+      - redis
+    # 禁用Docker日志输出，日志只输出到挂载的文件中
+    logging:
+      driver: "none"
+
+  # Redis服务
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    restart: unless-stopped
+    command: redis-server --requirepass Wangbx@123
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      mynet:
+        ipv4_address: 172.18.1.9
+    # 禁用Docker日志输出
+    logging:
+      driver: "none"
