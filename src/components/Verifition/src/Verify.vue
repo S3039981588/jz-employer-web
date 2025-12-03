@@ -26,7 +26,6 @@
           :mode="mode"
           :type="verifyType"
           :vSpace="vSpace"
-          :captchaData="captchaData"
         />
       </div>
     </div>
@@ -82,10 +81,6 @@ export default {
     },
     barSize: {
       type: Object
-    },
-    captchaData: {
-      type: Object,
-      default: null
     }
   },
   setup(props) {
@@ -96,7 +91,7 @@ export default {
       }
       return texts[key] || key
     }
-    const { captchaType, mode, captchaData } = toRefs(props)
+    const { captchaType, mode } = toRefs(props)
     const clickShow = ref(false)
     const verifyType = ref(undefined)
     const componentType = ref(undefined)

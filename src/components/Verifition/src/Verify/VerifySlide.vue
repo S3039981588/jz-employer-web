@@ -78,6 +78,7 @@
  * */
 import { aesEncrypt } from './../utils/ase'
 import { resetSize } from './../utils/util'
+import { getCaptchaAPI as getCode, checkCaptchaAPI  as reqCheck} from "@/api/captcha";
 import { ref, reactive, toRefs, computed, watch, nextTick, onMounted, getCurrentInstance } from 'vue'
 
 const props = defineProps({
@@ -127,10 +128,6 @@ const props = defineProps({
         height: '30px'
       }
     }
-  },
-  captchaData: {
-    type: Object,
-    default: null
   }
 })
 
@@ -143,7 +140,7 @@ const t = (key) => {
   }
   return texts[key] || key
 }
-const { mode, captchaType, type, blockSize, explain, captchaData } = toRefs(props)
+const { mode, captchaType, type, blockSize, explain } = toRefs(props)
 const { proxy } = getCurrentInstance()
 let secretKey = ref(''), //后端返回的ase加密秘钥
   passFlag = ref(''), //是否通过的标识
@@ -291,36 +288,57 @@ const end = () => {
   if (status.value && isEnd.value == false) {
     var moveLeftDistance = parseInt((moveBlockLeft.value || '0').replace('px', ''))
     moveLeftDistance = (moveLeftDistance * 310) / parseInt(setSize.imgWidth)
-    
-    var captchaVerification = secretKey.value
-      ? aesEncrypt(
-          backToken.value + '---' + JSON.stringify({ x: moveLeftDistance, y: 5.0 }),
-          secretKey.value
-        )
-      : backToken.value + '---' + JSON.stringify({ x: moveLeftDistance, y: 5.0 })
-    
-    // 如果有外部传入的 captchaData，直接返回验证信息，由外部处理验证
-    if (captchaData.value) {
-      moveBlockBackgroundColor.value = '#5cb85c'
-      leftBarBorderColor.value = '#5cb85c'
-      iconColor.value = '#fff'
-      iconClass.value = 'icon-check'
-      showRefresh.value = false
-      isEnd.value = true
-      passFlag.value = true
-      tipWords.value = `${((endMovetime.value - startMoveTime.value) / 1000).toFixed(2)}s
-          ${t('captcha.success')}`
-      
-      setTimeout(() => {
-        tipWords.value = ''
-        proxy.$parent.$emit('success', { captchaVerification })
-      }, 500)
-      status.value = false
-      return
+    let data = {
+      captchaType: captchaType.value,
+      pointJson: secretKey.value
+        ? aesEncrypt(JSON.stringify({ x: moveLeftDistance, y: 5.0 }), secretKey.value)
+        : JSON.stringify({ x: moveLeftDistance, y: 5.0 }),
+      token: backToken.value
     }
-    
-    // 如果没有外部数据，不执行验证
-    console.error('未提供验证码数据，无法验证')
+    reqCheck(data).then((res) => {
+      if (res.code == '200') {
+        moveBlockBackgroundColor.value = '#5cb85c'
+        leftBarBorderColor.value = '#5cb85c'
+        iconColor.value = '#fff'
+        iconClass.value = 'icon-check'
+        showRefresh.value = false
+        isEnd.value = true
+        if (mode.value == 'pop') {
+          setTimeout(() => {
+            proxy.$parent.clickShow = false
+            refresh()
+          }, 1500)
+        }
+        passFlag.value = true
+        tipWords.value = `${((endMovetime.value - startMoveTime.value) / 1000).toFixed(2)}s
+            ${t('captcha.success')}`
+        var captchaVerification = secretKey.value
+          ? aesEncrypt(
+              backToken.value + '---' + JSON.stringify({ x: moveLeftDistance, y: 5.0 }),
+              secretKey.value
+            )
+          : backToken.value + '---' + JSON.stringify({ x: moveLeftDistance, y: 5.0 })
+        setTimeout(() => {
+          tipWords.value = ''
+          proxy.$parent.closeBox()
+          proxy.$parent.$emit('success', { captchaVerification })
+        }, 1000)
+      } else {
+        moveBlockBackgroundColor.value = '#d9534f'
+        leftBarBorderColor.value = '#d9534f'
+        iconColor.value = '#fff'
+        iconClass.value = 'icon-close'
+        passFlag.value = false
+        setTimeout(function () {
+          refresh()
+        }, 1000)
+        proxy.$parent.$emit('error', proxy)
+        tipWords.value = t('captcha.fail')
+        setTimeout(() => {
+          tipWords.value = ''
+        }, 1000)
+      }
+    })
     status.value = false
   }
 }
@@ -351,17 +369,18 @@ const refresh = async () => {
 
 // 请求背景图片和验证图片
 const getPictrue = async () => {
-  // 如果有外部传入的 captchaData，直接使用
-  if (captchaData.value) {
-    backImgBase.value = captchaData.value.originalImageBase64
-    blockBackImgBase.value = captchaData.value.jigsawImageBase64
-    backToken.value = captchaData.value.token
-    secretKey.value = captchaData.value.secretKey
-    return
+  let data = {
+    captchaType: captchaType.value
   }
-  
-  // 如果没有外部数据，提示错误
-  console.error('未提供验证码数据')
-  tipWords.value = '验证码加载失败'
+  const res = await getCode(data)
+  console.log('res', res)
+  if (res.code == '200') {
+    backImgBase.value = res.data.originalImageBase64
+    blockBackImgBase.value = res.data.jigsawImageBase64
+    backToken.value = res.data.token
+    secretKey.value = res.data.secretKey
+  } else {
+    tipWords.value = res.msg
+  }
 }
 </script>

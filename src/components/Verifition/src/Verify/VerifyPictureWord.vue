@@ -52,6 +52,7 @@
  * */
 import { resetSize } from '../utils/util'
 import { aesEncrypt } from '../utils/ase'
+import { getCaptchaAPI as getCode, checkCaptchaAPI  as reqCheck} from "@/api/captcha";
 import { getCurrentInstance, nextTick, onMounted, reactive, ref, toRefs } from 'vue'
 
 const props = defineProps({
@@ -149,7 +150,7 @@ const submit = () => {
     token: backToken.value
   }
   reqCheck(data).then((res) => {
-    if (res.repCode === '0000') {
+    if (res.code === '200') {
       barAreaColor.value = '#4cae4c'
       barAreaBorderColor.value = '#5cb85c'
       text.value = t('captcha.success')
@@ -191,13 +192,13 @@ const getPicture = async () => {
     captchaType: captchaType.value
   }
   const res = await getCode(data)
-  if (res.repCode === '0000') {
-    verificationCodeImg.value = res.repData.originalImageBase64
-    backToken.value = res.repData.token
-    secretKey.value = res.repData.secretKey
+  if (res.code === '200') {
+    verificationCodeImg.value = res.data.originalImageBase64
+    backToken.value = res.data.token
+    secretKey.value = res.data.secretKey
     text.value = t('captcha.code')
   } else {
-    text.value = res.repMsg
+    text.value = res.msg
   }
 }
 </script>

@@ -64,6 +64,7 @@
  * */
 import { resetSize } from './../utils/util'
 import { aesEncrypt } from './../utils/ase'
+import { getCaptchaAPI as getCode, checkCaptchaAPI  as reqCheck} from "@/api/captcha";
 import { getCurrentInstance, nextTick, onMounted, reactive, ref, toRefs } from 'vue'
 
 const props = defineProps({
@@ -178,7 +179,7 @@ const canvasClick = (e) => {
         token: backToken.value
       }
       reqCheck(data).then((res) => {
-        if (res.repCode == '0000') {
+        if (res.code== '200') {
           barAreaColor.value = '#4cae4c'
           barAreaBorderColor.value = '#5cb85c'
           text.value = t('captcha.success')
@@ -235,14 +236,15 @@ const getPictrue = async () => {
     captchaType: captchaType.value
   }
   const res = await getCode(data)
-  if (res.repCode == '0000') {
-    pointBackImgBase.value = res.repData.originalImageBase64
-    backToken.value = res.repData.token
-    secretKey.value = res.repData.secretKey
-    poinTextList.value = res.repData.wordList
+  console.log(res)
+  if (res.code== '200') {
+    pointBackImgBase.value = res.data.originalImageBase64
+    backToken.value = res.data.token
+    secretKey.value = res.data.secretKey
+    poinTextList.value = res.data.wordList
     text.value = t('captcha.point') + '【' + poinTextList.value.join(',') + '】'
   } else {
-    text.value = res.repMsg
+    text.value = res.msg
   }
 }
 //坐标转换函数
@@ -254,4 +256,5 @@ const pointTransfrom = function (pointArr, imgSize) {
   })
   return newPointArr
 }
+
 </script>

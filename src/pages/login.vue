@@ -1,6 +1,5 @@
 <script setup>
 import { getVerificationCodeAPI, loginAPI, checkRegistrationStatusAPI } from "@/api/login";
-import { getCaptchaAPI, checkCaptchaAPI } from "@/api/captcha";
 import { useCountdown } from "@vueuse/core";
 import { ElMessage } from "element-plus";
 import { ref, reactive, onUnmounted, nextTick } from "vue";
@@ -24,9 +23,6 @@ const formData = reactive({
 });
 
 // 滑块验证码相关
-const showCaptcha = ref(false);
-const captchaData = ref(null);
-const captchaToken = ref("");
 const isCaptchaVerified = ref(false);
 const verifyRef = ref(null);
 const captchaVerification = ref("");
@@ -100,7 +96,7 @@ const sendCode = async () => {
       // 标记当前操作为发送验证码
       captchaAction.value = "sendCode";
       // 显示滑块验证码
-      await getCaptcha();
+      verifyRef.value.show();
       return;
     }
 
@@ -135,39 +131,13 @@ const doSendCode = async () => {
   }
 };
 
-// 获取滑块验证码
-const getCaptcha = async () => {
-  try {
-    const res = await getCaptchaAPI("blockPuzzle");
-
-    if (res?.code === 200 && res?.data) {
-      captchaData.value = res.data;
-      captchaToken.value = res.data.token;
-      showCaptcha.value = true;
-      // 等待 DOM 更新后显示弹窗
-      await nextTick();
-      if (verifyRef.value && verifyRef.value.show) {
-        verifyRef.value.show();
-      }
-    } else {
-      ElMessage.error(res?.msg);
-    }
-  } catch (error) {
-  }
-};
 
 // 滑块验证成功回调
 const handleCaptchaSuccess = async (params) => {
   try {
-    const res = await checkCaptchaAPI(captchaToken.value, params.captchaVerification);
-    if (res?.code === 200) {
+
       isCaptchaVerified.value = true;
       captchaVerification.value = params.captchaVerification;
-      // 关闭弹窗
-      if (verifyRef.value && verifyRef.value.closeBox) {
-        verifyRef.value.closeBox();
-      }
-      showCaptcha.value = false;
 
       // 根据操作类型执行不同的后续操作
       if (captchaAction.value === "sendCode") {
@@ -180,32 +150,12 @@ const handleCaptchaSuccess = async (params) => {
 
       // 重置操作标记
       captchaAction.value = "";
-    } else {
-      isCaptchaVerified.value = false;
-      // 关闭当前弹窗
-      if (verifyRef.value && verifyRef.value.closeBox) {
-        verifyRef.value.closeBox();
-      }
-      showCaptcha.value = false;
-      // 重新获取验证码
-      await getCaptcha();
-    }
+    
   } catch (error) {
     isCaptchaVerified.value = false;
-    // 关闭弹窗
-    if (verifyRef.value && verifyRef.value.closeBox) {
-      verifyRef.value.closeBox();
-    }
-    showCaptcha.value = false;
-    // 重新获取验证码
-    await getCaptcha();
   }
 };
 
-// 滑块验证关闭回调
-const handleCaptchaClose = () => {
-  showCaptcha.value = false;
-};
 
 // 执行登录
 const doLogin = async () => {
@@ -214,7 +164,6 @@ const doLogin = async () => {
       loginType.value,
       formData.phone,
       loginType.value === "password" ? formData.password : formData.code,
-      captchaToken.value,
       captchaVerification.value
     );
 
@@ -261,7 +210,7 @@ const handleLogin = async () => {
       // 标记当前操作为登录
       captchaAction.value = "login";
       // 显示滑块验证码
-      await getCaptcha();
+      verifyRef.value.show();
       return;
     }
 
@@ -464,9 +413,9 @@ const handleContactUs = () => {
     </button>
 
     <!-- 滑块验证码组件 -->
-    <Verify v-if="showCaptcha && captchaData" ref="verifyRef" mode="pop" captchaType="blockPuzzle"
-      :imgSize="{ width: '310px', height: '155px' }" :captchaData="captchaData" @success="handleCaptchaSuccess"
-      @close="handleCaptchaClose" />
+    <Verify  ref="verifyRef" mode="pop" captchaType="blockPuzzle"
+      :imgSize="{ width: '310px', height: '155px' }"  @success="handleCaptchaSuccess"
+     />
   </div>
 </template>
 
