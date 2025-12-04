@@ -1,10 +1,9 @@
 <script setup>
-import { ref, reactive, computed, watch } from 'vue'
-import { getContactManagement, getContactManagementLibraries, updateContactManagement } from '@/api/position'
+import { ref, reactive, computed, watch, onMounted, nextTick } from 'vue'
+import { setContact } from '@/api/position'
+import { getContactList } from '@/api/position'
+import { getSimpleListAPI } from '@/api/user'
 import { ElMessage } from 'element-plus'
-import { useAppStore } from "@/stores/appStore";
-
-const userStore = useAppStore();
 
 const dialogVisible = ref(false)
 
@@ -15,113 +14,146 @@ const props = defineProps({
   },
 })
 
-const action = import.meta.env.VITE_REQUEST_URL + "/img-upload";
-const uploadHeaders = computed(() => ({ "J-Access-Token": userStore.token }));
+const emit = defineEmits(['refresh'])
 
-// 用户联系动作选项
-const contactActions = [
-  { label: '仅复制', value: 'copy_only' },
-  { label: '二次确认后跳转第三方', value: 'confirm_redirect' }
-]
+// 联系方式类型字典
+const contactTypeOptions = ref([])
+// 联系方式策略字典
+const contactStrategyOptions = ref([])
+// 联系人列表
+const contactList = ref([])
 
-// 联系方式优先级选项
-const contactPriorities = [
-  { label: '微信号', value: 'wechat_account' },
-  { label: '微信公众号', value: 'wechat_public' },
-  { label: '手机号', value: 'phone' }
-]
+// 加载联系方式类型字典
+async function loadContactTypeDict() {
+  try {
+    const result = await getSimpleListAPI({ type: 'contact_way' })
+    if (result.code === 200 && result.data) {
+      contactTypeOptions.value = result.data
+    }
+  } catch (error) {
+    console.error('获取联系方式类型字典失败:', error)
+  }
+}
 
-// 微信号来源选项
-const wechatSources = [
-  { label: '单个微信号', value: 'single' },
-  { label: '微信号码库', value: 'library' }
-]
+// 加载联系方式策略字典
+async function loadContactStrategyDict() {
+  try {
+    const result = await getSimpleListAPI({ type: 'hmk_way' })
+    if (result.code === 200 && result.data) {
+      contactStrategyOptions.value = result.data
+    }
+  } catch (error) {
+    console.error('获取联系方式策略字典失败:', error)
+  }
+}
+
+// 加载联系人列表
+async function loadContactList() {
+  try {
+    const result = await getContactList()
+    if (result.code === 200 && result.data) {
+      contactList.value = result.data
+    }
+  } catch (error) {
+    console.error('获取联系人列表失败:', error)
+  }
+}
+
+onMounted(() => {
+  loadContactTypeDict()
+  loadContactStrategyDict()
+  loadContactList()
+})
 
 const formData = reactive({
-  contactAction: '', // 用户联系动作
-  contactPriority: '', // 联系方式优先级
-  wechatSource: '', // 微信号来源
-  singleWechatId: '', // 单个微信号
-  wechatLibrary: '', // 微信号码库
-  wechatLibraryUsage: '', // 号码库使用方式
-  wechatPublicAccount: '', // 微信公众号
-  contactPerson: '', // 联系人
-  contactPhone: '', // 联系电话
-  alternatePhone: '', // 备用联系电话
-  qrCodeUrl: '' // 二维码图片URL
+  contactType: '', // 联系方式类型
+  contactStrategy: '', // 联系方式策略
+  contactId: '' // 具体联系方式id
 })
 
 const rules = {
-  // 所有字段都改为非必填，可以根据需要添加其他验证规则
-  contactPhone: [
-    { pattern: /^1[3-9]\d{9}$/, message: '请输入正确的手机号码', trigger: 'blur' }
+  contactType: [
+    { required: true, message: '请选择联系方式', trigger: 'change' }
   ],
-  alternatePhone: [
-    { pattern: /^1[3-9]\d{9}$/, message: '请输入正确的手机号码', trigger: 'blur' }
+  contactStrategy: [
+    { required: true, message: '请选择策略', trigger: 'change' }
+  ],
+  contactId: [
+    { required: true, message: '请选择联系人', trigger: 'change' }
   ]
 }
 
 const formRef = ref(null)
 
-const libraries = ref([])
+// 根据选中的联系方式类型过滤联系人列表
+const filteredContactList = computed(() => {
+  if (!formData.contactType) return []
 
-// 监听微信号来源变化，清空对应的字段
-watch(() => formData.wechatSource, (newValue, oldValue) => {
-  if (newValue !== oldValue) {
-    if (newValue === 'single') {
-      // 切换到单个微信号，清空号码库相关字段
-      formData.wechatLibrary = ''
-      formData.wechatLibraryUsage = ''
-    } else if (newValue === 'library') {
-      // 切换到号码库，清空单个微信号相关字段
-      formData.singleWechatId = ''
-      formData.qrCodeUrl = ''
-    }
+  // 找到选中的联系方式类型对应的label
+  const selectedType = contactTypeOptions.value.find(item => item.value === formData.contactType)
+  const selectedLabel = selectedType ? selectedType.label : formData.contactType
+
+  // 使用label进行过滤（因为接口返回的contactType是中文标签）
+  return contactList.value.filter(contact => contact.contactType === selectedLabel)
+})
+
+// 是否正在回显数据的标志
+const isEchoing = ref(false)
+
+// 监听联系方式类型变化，切换时清空联系人
+watch(() => formData.contactType, (newValue, oldValue) => {
+  // 回显数据时不清空
+  if (!isEchoing.value && newValue !== oldValue && oldValue !== undefined) {
+    formData.contactId = ''
   }
 })
 
 const showDialog = async () => {
-  try {
-    const librariesRes = await getContactManagementLibraries()
-    const res = await getContactManagement(props.item.job_id)
+  // 标记开始回显
+  isEchoing.value = true
 
-    if (librariesRes.code === 200 && librariesRes.data.library) {
-      // 适配新的数据格式，如果返回的是数组则直接使用，如果是单个对象则包装成数组
-      libraries.value = Array.isArray(librariesRes.data.library) ? librariesRes.data.library : [librariesRes.data.library]
+  // 重置表单
+  resetFormData()
+
+  // 等待下一个tick，确保重置完成
+  await nextTick()
+
+  // 从 props.item 中回显数据
+  if (props.item.contactType) {
+    // contactType是中文标签，需要转换为对应的value
+    const typeOption = contactTypeOptions.value.find(item => item.label === props.item.contactType)
+    if (typeOption) {
+      formData.contactType = typeOption.value
     }
-
-    if (res.code === 200 && res.data) {
-      // 处理接口返回的数据格式
-      const data = res.data
-
-      // 设置基础配置
-      formData.contactAction = data.contact_action
-      formData.contactPriority = data.contact_priority
-      formData.wechatSource = data.wechat_source
-
-      // 设置微信号相关字段
-      formData.singleWechatId = data.single_wechat_account || ''
-      formData.wechatLibrary = data.wechat_library?.id || ''
-      formData.wechatLibraryUsage = data.library_mode || ''
-      formData.qrCodeUrl = data.single_wechat_qr_code || ''
-
-      // 设置微信公众号
-      formData.wechatPublicAccount = data.wechat_public_account || ''
-
-      // 设置手机号相关字段
-      formData.contactPerson = data.contact_person || ''
-      formData.contactPhone = data.contact_phone || ''
-      formData.alternatePhone = data.backup_contact_phone || ''
-    } else {
-      ElMessage.error(res.msg || '获取联系方式信息失败')
-      // 如果获取失败，使用默认值
-      resetFormData()
-    }
-  } catch (error) {
-    console.error('获取联系方式信息失败:', error)
-    ElMessage.error('获取联系方式信息失败')
-    resetFormData()
   }
+  if (props.item.contactStrategy !== undefined && props.item.contactStrategy !== null) {
+    // 如果contactStrategy是中文标签，需要转换为对应的value
+    const strategyOption = contactStrategyOptions.value.find(item => item.label === props.item.contactStrategy)
+    if (strategyOption) {
+      formData.contactStrategy = strategyOption.value
+    } else {
+      // 如果不是标签，可能已经是value了，尝试类型转换后匹配
+      const valueOption = contactStrategyOptions.value.find(item => {
+        // 尝试数字和字符串两种匹配
+        return item.value == props.item.contactStrategy ||
+          item.value === props.item.contactStrategy ||
+          String(item.value) === String(props.item.contactStrategy)
+      })
+
+      if (valueOption) {
+        formData.contactStrategy = valueOption.value
+      } else {
+        formData.contactStrategy = props.item.contactStrategy
+      }
+    }
+  }
+  if (props.item.contactId) {
+    formData.contactId = props.item.contactId
+  }
+
+  // 回显完成
+  await nextTick()
+  isEchoing.value = false
 
   dialogVisible.value = true
 }
@@ -129,31 +161,10 @@ const showDialog = async () => {
 // 重置表单数据为默认值
 const resetFormData = () => {
   Object.assign(formData, {
-    contactAction: '',
-    contactPriority: '',
-    wechatSource: '',
-    singleWechatId: '',
-    wechatLibrary: '',
-    wechatLibraryUsage: '',
-    wechatPublicAccount: '',
-    contactPerson: '',
-    contactPhone: '',
-    alternatePhone: '',
-    qrCodeUrl: ''
+    contactType: '',
+    contactStrategy: '',
+    contactId: ''
   })
-}
-
-// 处理二维码文件上传
-const handleQrCodeUpload = (response) => {
-  if (response.code === 200) {
-    console.log(response);
-    formData.qrCodeUrl = response.url
-  }
-}
-
-// 删除二维码图片
-const removeQrCode = () => {
-  formData.qrCodeUrl = ''
 }
 
 const handleSubmit = async () => {
@@ -162,38 +173,21 @@ const handleSubmit = async () => {
   await formRef.value.validate(async (valid) => {
     if (valid) {
       try {
-        // 构建提交数据格式
         const submitData = {
-          "job_id": props.item.job_id,
-          "contact_action": formData.contactAction,
-          "contact_priority": formData.contactPriority,
-          "wechat_source": formData.wechatSource,
-          "wechat_public_account": formData.wechatPublicAccount,
-          "contact_person": formData.contactPerson,
-          "contact_phone": formData.contactPhone,
-          "backup_contact_phone": formData.alternatePhone
+          postId: props.item.id,
+          contactType: formData.contactType,
+          contactStrategy: formData.contactStrategy,
+          contactId: formData.contactId
         }
 
-        // 根据微信号来源添加对应字段
-        if (formData.wechatSource === 'single') {
-          submitData.single_wechat_account = formData.singleWechatId
-          submitData.single_wechat_qr_code = formData.qrCodeUrl
-        } else if (formData.wechatSource === 'library') {
-          submitData.wechat_library_id = formData.wechatLibrary
-          submitData.library_mode = formData.wechatLibraryUsage
-        }
-
-        // 调用更新接口
-        const res = await updateContactManagement(submitData)
+        const res = await setContact(submitData)
         if (res.code === 200) {
-          ElMessage.success('联系方式配置保存成功')
+          ElMessage.success('联系方式设置成功')
           dialogVisible.value = false
-        } else {
-          ElMessage.error(res.msg || '保存失败')
+          // 触发父组件刷新
+          emit('refresh')
         }
       } catch (error) {
-        console.error('保存联系方式配置失败:', error)
-        ElMessage.error('保存失败')
       }
     }
   })
@@ -205,97 +199,35 @@ defineExpose({
 </script>
 
 <template>
-  <el-dialog v-model="dialogVisible" title="联系管理" width="600px" :close-on-click-modal="false" destroy-on-close>
+  <el-dialog v-model="dialogVisible" title="联系系配置" width="600px" :close-on-click-modal="false" destroy-on-close>
     <div class="dialog-content">
-      <el-form ref="formRef" :model="formData" :rules="rules" label-width="120px" class="contact-form">
-        <!-- 用户联系动作 -->
-        <el-form-item label="联系动作:">
-          <el-select v-model="formData.contactAction" placeholder="选择用户联系时的动作类型">
-            <el-option v-for="action in contactActions" :key="action.value" :label="action.label"
-              :value="action.value" />
+      <el-form ref="formRef" :model="formData" :rules="rules" label-width="100px" class="contact-form">
+        <!-- 联系方式 -->
+        <el-form-item label="联系方式" prop="contactType">
+          <el-select v-model="formData.contactType" placeholder="请选择联系方式">
+            <el-option v-for="option in contactTypeOptions" :key="option.value" :label="option.label"
+              :value="option.value" />
           </el-select>
         </el-form-item>
 
-        <!-- 联系方式优先级 -->
-        <el-form-item label="联系方式:">
-          <el-select v-model="formData.contactPriority" placeholder="选择联系方式的优先级">
-            <el-option v-for="priority in contactPriorities" :key="priority.value" :label="priority.label"
-              :value="priority.value" />
+        <!-- 策略 -->
+        <el-form-item label="策略" prop="contactStrategy">
+          <el-select v-model="formData.contactStrategy" placeholder="请选择策略">
+            <el-option v-for="option in contactStrategyOptions" :key="option.value" :label="option.label"
+              :value="option.value" />
           </el-select>
-        </el-form-item>
-
-        <!-- 微信号来源 -->
-        <el-form-item label="微信号来源:">
-          <el-select v-model="formData.wechatSource" placeholder="选择使用单个微信号还是微信号码库">
-            <el-option v-for="source in wechatSources" :key="source.value" :label="source.label"
-              :value="source.value" />
-          </el-select>
-        </el-form-item>
-
-        <!-- 单个微信号 -->
-        <el-form-item v-if="formData.wechatSource === 'single'" label="单个微信号:">
-          <el-input v-model="formData.singleWechatId" placeholder="输入单个微信号" />
-        </el-form-item>
-
-        <!-- 二维码上传 -->
-        <el-form-item v-if="formData.wechatSource === 'single'" label="微信号二维码:">
-          <div class="qr-upload-section">
-            <!-- 图片预览 -->
-            <div v-if="formData.qrCodeUrl" class="qr-preview">
-              <el-image :src="formData.qrCodeUrl" fit="cover" class="qr-image"
-                :preview-src-list="[formData.qrCodeUrl]" />
-              <div class="qr-actions">
-                <el-button type="danger" size="small" @click="removeQrCode">删除</el-button>
-              </div>
-            </div>
-
-            <!-- 上传按钮 -->
-            <div v-else class="qr-uploader">
-              <el-upload :show-file-list="false" :action="action" :headers="uploadHeaders" name="image"
-                :data="{ category: 'wechat_qr', type: 'qr_code' }" accept="image/*" :on-success="handleQrCodeUpload">
-                <el-button type="primary">选择二维码图片</el-button>
-              </el-upload>
-            </div>
-          </div>
-        </el-form-item>
-
-        <!-- 微信号码库 -->
-        <el-form-item v-if="formData.wechatSource === 'library'" label="微信号码库:">
-          <el-select v-model="formData.wechatLibrary" placeholder="选择要使用的微信号码库">
-            <el-option v-for="library in libraries" :key="library.id" :label="library.library_name"
-              :value="library.id" />
-          </el-select>
-        </el-form-item>
-
-        <!-- 号码库使用方式 -->
-        <el-form-item v-if="formData.wechatSource === 'library'" label="使用方式:">
-          <el-select v-model="formData.wechatLibraryUsage" placeholder="选择号码库的使用方式">
-            <el-option label="轮询" value="round_robin" />
-            <el-option label="随机" value="random" />
-          </el-select>
-        </el-form-item>
-
-        <!-- 微信公众号 -->
-        <el-form-item label="微信公众号:">
-          <el-input v-model="formData.wechatPublicAccount" placeholder="输入微信公众号账号" />
         </el-form-item>
 
         <!-- 联系人 -->
-        <el-form-item label="联系人:">
-          <el-input v-model="formData.contactPerson" placeholder="输入联系人姓名" />
+        <el-form-item label="联系人" prop="contactId">
+          <el-select v-model="formData.contactId" placeholder="请选择联系人" :disabled="!formData.contactType">
+            <el-option v-for="contact in filteredContactList" :key="contact.id" :label="contact.name"
+              :value="contact.id" />
+          </el-select>
+          <div v-if="!formData.contactType" class="tip-text">
+            请先选择联系方式
+          </div>
         </el-form-item>
-
-        <!-- 联系电话 -->
-        <el-form-item label="联系电话:" prop="contactPhone">
-          <el-input v-model="formData.contactPhone" placeholder="输入主要联系电话" />
-        </el-form-item>
-
-        <!-- 备用联系电话 -->
-        <el-form-item label="备用联系电话:" prop="alternatePhone">
-          <el-input v-model="formData.alternatePhone" placeholder="输入备用联系电话" />
-        </el-form-item>
-
-
       </el-form>
     </div>
 
@@ -310,41 +242,18 @@ defineExpose({
 
 <style lang="scss" scoped>
 .dialog-content {
-  padding: 0 20px;
-  max-height: 500px;
-  overflow-y: auto;
+  padding: 20px;
 }
 
 .contact-form {
   .el-form-item {
-    margin-bottom: 20px;
+    margin-bottom: 24px;
   }
 
-}
-
-.qr-upload-section {
-  .qr-uploader {
-    margin-bottom: 8px;
-  }
-
-  .qr-preview {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 12px;
-
-    .qr-image {
-      width: 120px;
-      height: 120px;
-      border-radius: 6px;
-      border: 1px solid #dcdfe6;
-      cursor: pointer;
-    }
-
-    .qr-actions {
-      display: flex;
-      gap: 8px;
-    }
+  .tip-text {
+    margin-top: 8px;
+    font-size: 12px;
+    color: #909399;
   }
 }
 
@@ -360,7 +269,7 @@ defineExpose({
 }
 
 :deep(.el-dialog__body) {
-  padding: 20px 0;
+  padding: 0;
 }
 
 :deep(.el-dialog__footer) {

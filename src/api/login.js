@@ -8,14 +8,13 @@ export async function loginAPI(
   requestType = "password",
   phone,
   pwd,
-  token,
   captchaVerification
 ) {
   let result;
   if (requestType === "password")
     result = await request.Post(
       "/login-pwd",
-      { phone, pwd, token, captchaVerification },
+      { phone, pwd, captchaVerification },
       { meta: { authRole: "login" } }
     );
   if (requestType === "code")

@@ -18,58 +18,56 @@ export function getMyPushPosted(params) {
  * @returns 返回请求结果
  */
 export function getMyPushPostedCount(params) {
-  return request.Get("/api/job/my/posted/count/", {
+  return request.Get("/post-status-count", {
     params,
   });
 }
 
-// 删除职位
-export function deletePosition(job_id) {
-  return request.Delete(`/api/job/delete/`, {
-    job_id,
-  });
-}
-
 // 下线岗位
-export function offlinePosition(job_id) {
-  return request.Put(`/api/job/pause/`, {
-    job_id,
+export function offlinePosition(postId) {
+  return request.Post(`/post-pause`, {
+    postId,
   });
 }
 
-//上先
-export function onlinePosition(job_id) {
-  return request.Put(`/api/job/resume/`, {
-    job_id,
+//上线岗位
+export function onlinePosition(postId) {
+  return request.Post(`/post-open`, {
+    postId,
   });
 }
 
 // 获取职位详情
 export function positionDetail(params) {
-  return request.Get(`/api/job/info/`, {
+  return request.Get(`/post-detail`, {
     params,
   });
 }
 
+// 获取二级分类
+export function getPostCateList() {
+  return request.Get("/post-cate-list");
+}
+
 // 创建职位
 export function createPosition(data) {
-  return request.Post("/api/job/create/", data);
+  return request.Post("/post-add", data);
 }
 // 修改职位
 export function updatePosition(data) {
-  return request.Post("/api/job/update/", data);
+  return request.Post("/post-update", data);
 }
 
 // 获取自动回复
-export function getAutoMessages(job_id) {
-  return request.Get(`/api/job/get_auto_messages/`, {
-    params: { job_id },
+export function getAutoMessages(params) {
+  return request.Get(`/auto-response-list`, {
+    params,
   });
 }
 
 // 更新自动回复
 export function updateAutoMessages(data) {
-  return request.Post("/api/job/update_auto_messages/", data);
+  return request.Post("/set-auto-response", data);
 }
 
 // 上传图片
@@ -95,45 +93,23 @@ export function uploadImage(file) {
 }
 
 // 获取职位自动设置
-export function getAutoSettings(job_id) {
-  return request.Get(`/api/job/auto_settings/`, {
-    params: { job_id },
+export function getAutoSettings(postId) {
+  return request.Get(`/auto-task`, {
+    params: { postId },
   });
 }
 
-// 配置自动暂停设置
-export function updateAutoPauseSettings(data) {
-  return request.Post("/api/job/auto_pause/settings/", data);
+// 设置自动任务
+export function setAutoTask(data) {
+  return request.Post(`/set-auto-task`, data);
 }
 
-// 配置自动恢复设置
-export function updateAutoResumeSettings(data) {
-  return request.Post("/api/job/auto_resume/settings/", data);
+// 设置联系方式
+export function setContact(data) {
+  return request.Post(`/set-contact`, data);
 }
 
-// 配置自动暂停天数设置
-export function updateAutoPauseFreeDaysSettings(data) {
-  return request.Post("/api/job/auto_pause_free_days/settings/", data);
-}
-
-// 获取职位联系管理配置
-export function getContactManagement(job_id) {
-  return request.Get(`/api/contact-management/get/`, {
-    params: { job_id },
-  });
-}
-
-// 获取职位联系管理配置
-export function getContactManagementLibraries() {
-  return request.Get(`/api/contact-management/libraries/`);
-}
-
-// 更新职位联系方式信息
-export function updateContactManagement(data) {
-  return request.Post("/api/contact-management/update/", data);
-}
-
-// ========== 微信号码库管理相关接口 ==========
+// ========== 联系方式相关接口 ==========
 
 // 获取联系方式列表
 export function getContactList() {

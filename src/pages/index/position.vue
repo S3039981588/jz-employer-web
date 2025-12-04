@@ -3,27 +3,51 @@ import { ref } from "vue";
 import { ArrowRightBold } from "@element-plus/icons-vue";
 import check from "@/pages/position/check.vue";
 import { getMyPushPosted } from "@/api/position";
+import { getSimpleListAPI } from "@/api/user";
 import { useRouter } from "vue-router";
 
 const router = useRouter();
 const tableData = ref([]);
+const postStatusList = ref([]);
+const loading = ref(false);
 
 // 获取数据
 async function getList() {
   try {
+    loading.value = true;
+    // 从字典数据中查找"招聘中"的 value
+    const recruitingStatus = postStatusList.value.find(item => item.label === '招聘中');
     const params = {
-      status: "recruiting",
-      page: 1,
-      size: 20
+      pageNo: 1,
+      pageSize: 20,
+      status: recruitingStatus?.value, // 动态获取招聘中的 value，默认为 "2"
     };
-    const result = await getMyPushPosted(params);
-    if (result.code === 200) {
-      tableData.value = result.data.jobs;
+    const res = await getMyPushPosted(params);
+    if (res.code === 200) {
+      tableData.value = res.data.list;
     }
   } catch (error) {
-    console.error("获取数据失败:", error);
+    console.log(error);
+  } finally {
+    loading.value = false;
   }
 }
+
+
+async function getDictData() {
+  try {
+    // 获取简历状态字典
+    const postStatusResult = await getSimpleListAPI({ type: 'post_status' });
+    if (postStatusResult.code === 200) {
+      postStatusList.value = postStatusResult.data;
+      // 字典数据加载完成后再获取列表
+      await getList();
+    }
+  } catch (error) {
+    console.error("获取字典数据失败:", error);
+  }
+}
+
 
 // 刷新数据
 async function refresh() {
@@ -39,18 +63,13 @@ async function handleDetail(type) {
 }
 
 // 初始化
-getList();
+getDictData();
 </script>
 
 <template>
   <div class="position-wrapper">
     <div class="position-list">
-      <check
-        v-for="item in tableData"
-        :key="item.id"
-        :item="item"
-        @refresh="refresh"
-      />
+      <check v-for="item in tableData" :key="item.id" :item="item" @refresh="refresh" />
     </div>
     <div class="view-more">
       <el-button type="primary" plain @click="$router.push('/position')">
@@ -129,5 +148,4 @@ getList();
 //       box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
 //     }
 //   }
-// }
-</style>
+// }</style>

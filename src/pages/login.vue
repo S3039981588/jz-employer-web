@@ -136,21 +136,24 @@ const doSendCode = async () => {
 const handleCaptchaSuccess = async (params) => {
   try {
 
-      isCaptchaVerified.value = true;
-      captchaVerification.value = params.captchaVerification;
+    console.log(params);
 
-      // 根据操作类型执行不同的后续操作
-      if (captchaAction.value === "sendCode") {
-        // 验证成功后发送验证码
-        await doSendCode();
-      } else if (captchaAction.value === "login") {
-        // 验证成功后执行登录
-        await doLogin();
-      }
+    isCaptchaVerified.value = true;
+    captchaVerification.value = params.captchaVerification;
+    // captchaToken.value = params.
 
-      // 重置操作标记
-      captchaAction.value = "";
-    
+    // 根据操作类型执行不同的后续操作
+    if (captchaAction.value === "sendCode") {
+      // 验证成功后发送验证码
+      await doSendCode();
+    } else if (captchaAction.value === "login") {
+      // 验证成功后执行登录
+      await doLogin();
+    }
+
+    // 重置操作标记
+    captchaAction.value = "";
+
   } catch (error) {
     isCaptchaVerified.value = false;
   }
@@ -413,9 +416,8 @@ const handleContactUs = () => {
     </button>
 
     <!-- 滑块验证码组件 -->
-    <Verify  ref="verifyRef" mode="pop" captchaType="blockPuzzle"
-      :imgSize="{ width: '310px', height: '155px' }"  @success="handleCaptchaSuccess"
-     />
+    <Verify ref="verifyRef" mode="pop" captchaType="blockPuzzle" :imgSize="{ width: '310px', height: '155px' }"
+      @success="handleCaptchaSuccess" />
   </div>
 </template>
 

@@ -1,5 +1,5 @@
 <script setup>
-import { ref, reactive, computed, watch } from "vue";
+import { ref, reactive, watch } from "vue";
 import { Search, Download } from "@element-plus/icons-vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import userCard from "@/components/userCard/index.vue";
@@ -10,6 +10,7 @@ import {
   rejectResumesJoB,
   exportResumesAPI,
 } from "@/api/resume";
+import { getSimpleListAPI } from '@/api/user'
 import dayjs from "dayjs";
 import { useRouter } from "vue-router";
 import { useIMStore } from "@/stores/im";
@@ -21,7 +22,8 @@ const router = useRouter();
 const { company_name, name, userInfo } = storeToRefs(useAppStore());
 
 // Tab 切换
-const activeTab = ref("pending");
+const activeTab = ref("");
+const applyStatusList = ref([]);
 
 // 搜索关键词
 const searchKeyword = ref("");
@@ -60,8 +62,8 @@ const pagination = reactive({
 
 // 统计数据
 const stats = reactive({
-  pending: 0,
-  accepted: 0,
+  auditing: 0,
+  employed: 0,
   rejected: 0,
   total: 0,
 });
@@ -263,10 +265,10 @@ const handleExport = () => {
 async function getResumesNum() {
   const res = await getResumesNumAPI();
   if (res.code === 200) {
-    stats.pending = res.data.status_counts.auditing;
-    stats.accepted = res.data.status_counts.employed;
-    stats.rejected = res.data.status_counts.rejected;
-    stats.total = res.data.status_counts.total;
+    stats.auditing = res.data.auditing;
+    stats.employed = res.data.employed;
+    stats.rejected = res.data.rejected;
+    stats.total = res.data.total;
   }
 }
 const loading = ref(false);
@@ -300,8 +302,25 @@ async function getResumesList() {
     loading.value = false;
   }
 }
-getResumesNum();
-getResumesList();
+
+// 获取字典数据
+async function getDictData() {
+  try {
+    // 获取简历状态字典
+    const postStatusResult = await getSimpleListAPI({ type: 'apply_status' });
+    if (postStatusResult.code === 200) {
+      applyStatusList.value = postStatusResult.data;
+      activeTab.value = applyStatusList.value[0].value;
+      await getResumesNum();
+      await getResumesList();
+    }
+  } catch (error) {
+    console.error("获取字典数据失败:", error);
+  }
+}
+
+// 初始化
+getDictData();
 </script>
 
 <template>
@@ -309,10 +328,12 @@ getResumesList();
     <!-- 选项卡 -->
     <div class="resume-header">
       <el-tabs v-model="activeTab" class="resume-tabs" @tab-change="getResumesList">
-        <el-tab-pane :label="'待录取(' + stats.pending + ')'" name="pending" />
-        <el-tab-pane :label="'已录取(' + stats.accepted + ')'" name="accepted" />
-        <el-tab-pane :label="'已驳回(' + stats.rejected + ')'" name="rejected" />
-        <el-tab-pane :label="'全部(' + stats.total + ')'" name="all" />
+        <el-tab-pane v-for="(item, index) in applyStatusList" :key="index" :name="item.value">
+          <template #label>{{ item.label }} ({{ stats[item.value] || 0 }})</template>
+        </el-tab-pane>
+        <!-- <el-tab-pane name="all">
+          <template #label>全部 ({{ stats.total || 0 }})</template>
+        </el-tab-pane> -->
       </el-tabs>
 
       <div class="filter-row">
@@ -388,7 +409,7 @@ getResumesList();
       </div>
 
       <!-- 批量操作 -->
-      <div class="batch-actions" v-if="activeTab === 'pending'">
+      <div class="batch-actions" v-if="activeTab === 'auditing'">
         <div class="left">
           <el-button type="success" :disabled="selectedRows.length === 0" @click="handleBatchAction('accept')">
             <el-icon>

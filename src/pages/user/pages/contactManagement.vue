@@ -9,6 +9,7 @@ import {
     deleteContact
 } from '@/api/position'
 import { useAppStore } from "@/stores/appStore"
+import { getSimpleListAPI } from '@/api/user'
 
 const userStore = useAppStore()
 
@@ -32,14 +33,20 @@ const qrCodeUrl = ref('')
 const uploadAction = computed(() => import.meta.env.VITE_REQUEST_URL + "/img-upload")
 const uploadHeaders = computed(() => ({ "J-Access-Token": userStore.token }))
 
-// 联系方式选项
-const contactTypeOptions = [
-    { label: '手机号', value: '手机号' },
-    { label: '微信号', value: '微信号' },
-    { label: 'QQ号', value: 'QQ号' },
-    { label: 'QQ群号', value: 'QQ群号' },
-    { label: '公众号', value: '公众号' }
-]
+// 联系方式选项（从字典表获取）
+const contactTypeOptions = ref([])
+
+// 加载联系方式字典
+async function loadContactTypes() {
+    try {
+        const res = await getSimpleListAPI({ type: 'contact_way' })
+        if (res.code === 200 && res.data) {
+            contactTypeOptions.value = res.data
+        }
+    } catch (error) {
+        console.error('获取联系方式字典失败:', error)
+    }
+}
 
 // 表单验证规则
 const contactRules = {
@@ -55,18 +62,19 @@ const contactFormRef = ref(null)
 
 // 计算当前联系方式的label
 const currentContactLabel = computed(() => {
-    const typeMap = {
-        '手机号': '手机号',
-        '微信号': '微信号',
-        'QQ号': 'QQ号',
-        'QQ群号': 'QQ群号',
-        '公众号': '公众号名称'
-    }
-    return typeMap[contactFormData.contactType] || '联系方式'
+    const selectedType = contactTypeOptions.value.find(
+        item => item.value === contactFormData.contactType
+    )
+    return selectedType ? selectedType.label : '联系方式'
 })
 
-// 判断是否为手机号类型
-const isPhoneType = computed(() => contactFormData.contactType === '手机号')
+// 判断是否为手机号类型（通过字典label判断）
+const isPhoneType = computed(() => {
+    const selectedType = contactTypeOptions.value.find(
+        item => item.value === contactFormData.contactType
+    )
+    return selectedType && selectedType.label === '手机号'
+})
 
 // 获取联系方式列表
 const fetchContactList = async () => {
@@ -92,7 +100,7 @@ const showContactDialog = (contact = null) => {
         Object.assign(contactFormData, {
             id: contact.id,
             name: contact.name || '',
-            contactType: contact.contactType || '微信号',
+            contactType: contact.contactType || (contactTypeOptions.value[0]?.value || ''),
             value1Enc: contact.value1 || '',
             qrFileId: contact.qrFileId || '',
             value2Enc: contact.value2 || ''
@@ -102,7 +110,7 @@ const showContactDialog = (contact = null) => {
         Object.assign(contactFormData, {
             id: null,
             name: '',
-            contactType: '微信号',
+            contactType: contactTypeOptions.value[0]?.value || '',
             value1Enc: '',
             qrFileId: '',
             value2Enc: ''
@@ -208,7 +216,14 @@ const getRemainingCount = (contact) => {
     return contact.loop_count - (contact.current_usage_count || 0)
 }
 
-onMounted(() => {
+// 获取联系方式的显示名称
+const getContactTypeLabel = (value) => {
+    const type = contactTypeOptions.value.find(item => item.value === value)
+    return type ? type.label : value
+}
+
+onMounted(async () => {
+    await loadContactTypes()
     fetchContactList()
 })
 </script>
@@ -233,12 +248,16 @@ onMounted(() => {
         <div class="contact-list">
             <el-table :data="contactList" v-loading="loading" stripe element-loading-text="加载中...">
                 <el-table-column prop="name" label="联系人" />
-                <el-table-column prop="contactType" label="联系方式" />
+                <el-table-column label="联系方式">
+                    <template #default="{ row }">
+                        {{ getContactTypeLabel(row.contactType) }}
+                    </template>
+                </el-table-column>
                 <el-table-column label="联系内容">
                     <template #default="{ row }">
                         <div>
                             <div v-if="row.value1">{{ row.value1 }}</div>
-                            <div v-if="row.value2 && row.contactType === '手机号'"
+                            <div v-if="row.value2 && getContactTypeLabel(row.contactType) === '手机号'"
                                 style="color: #909399; font-size: 12px;">
                                 备用：{{ row.value2 }}
                             </div>

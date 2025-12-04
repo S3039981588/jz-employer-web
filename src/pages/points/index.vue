@@ -1,5 +1,5 @@
 <script setup>
-import { ref, reactive, onMounted } from "vue";
+import { ref, reactive, onMounted, computed } from "vue";
 import {
   User,
   DataLine,
@@ -10,6 +10,7 @@ import {
   InfoFilled,
 } from "@element-plus/icons-vue";
 import { getRecruiterStatsListAPI } from "@/api/points";
+import { getHomeStatus } from "@/api/home";
 
 import signUp from "@/assets/image/points/signUp.png";
 import signUpTotal from "@/assets/image/points/signUp_total.png";
@@ -18,17 +19,17 @@ import consume from "@/assets/image/points/consume.png";
 import consume_total from "@/assets/image/points/consume_total.png";
 
 import new_message from '@/assets/icon/new_message.png';
-// 统计数据
-const statistics = ref({});
+
+// 首页统计数据
+const stats = ref({});
 
 // 岗位列表数据
 const positionList = ref([]);
 
 // 分页配置
 const pagination = reactive({
-  page: 1,
+  pageNo: 1,
   pageSize: 10,
-  total: 2,
 });
 
 // 处理分页大小变化
@@ -39,9 +40,23 @@ const handleSizeChange = (size) => {
 
 // 处理页码变化
 const handleCurrentChange = (page) => {
-  pagination.page = page;
+  pagination.pageNo = page;
   getRecruiterStatsList();
 };
+
+// 获取首页统计数据
+async function getHomeStatistics() {
+  try {
+    const res = await getHomeStatus({
+      more: true
+    });
+    if (res && res.data) {
+      stats.value = res.data;
+    }
+  } catch (error) {
+    console.error('获取首页统计数据失败:', error);
+  }
+}
 
 // 获取数据
 const loading = ref(false);
@@ -52,12 +67,9 @@ async function getRecruiterStatsList() {
       ...pagination,
     };
     const res = await getRecruiterStatsListAPI(params);
-    console.log(res);
-
     if (res.data) {
-      positionList.value = res.data.job_stats || [];
-      pagination.total = res.data.page_info.total_jobs || 0;
-      statistics.value = res.data.summary;
+      positionList.value = res.data.list || [];
+      pagination.total = res.data.total || 0;
     }
   } catch (error) {
     console.log(error);
@@ -66,7 +78,8 @@ async function getRecruiterStatsList() {
   }
 }
 
-onMounted(() => {
+onMounted(async () => {
+  await getHomeStatistics();
   getRecruiterStatsList();
 });
 </script>
@@ -79,7 +92,7 @@ onMounted(() => {
         <el-image :src="signUp" class="stat-icon" />
         <div class="stat-content">
           <div class="stat-label">当日报名</div>
-          <div class="stat-value">{{ statistics.today_apply_count }}</div>
+          <div class="stat-value">{{ stats.todayTotal }}</div>
         </div>
       </div>
       <div class="stat-item">
@@ -87,7 +100,7 @@ onMounted(() => {
 
         <div class="stat-content">
           <div class="stat-label">累计报名</div>
-          <div class="stat-value">{{ statistics.total_apply_count }}</div>
+          <div class="stat-value">{{ stats.orderTotal }}</div>
         </div>
       </div>
       <div class="stat-item">
@@ -95,19 +108,16 @@ onMounted(() => {
 
         <div class="stat-content">
           <div class="stat-label">
-          总剩余点数
-          <el-tooltip content="点数与人民币比例 10:1" placement="top">
-            <el-icon class="info-icon"><InfoFilled /></el-icon>
-          </el-tooltip>
-        </div>
-          <div class="stat-value">{{ statistics.total_points_balance }}</div>
+            余额（￥）
+          </div>
+          <div class="stat-value">{{ stats.beansBalance }}</div>
         </div>
       </div>
       <div class="stat-item">
         <el-image :src="consume" class="stat-icon" />
         <div class="stat-content">
           <div class="stat-label">您当日消费</div>
-          <div class="stat-value">{{ statistics.today_points_used }}</div>
+          <div class="stat-value">{{ stats.beansTodayUsesd }}</div>
         </div>
       </div>
       <div class="stat-item">
@@ -115,7 +125,7 @@ onMounted(() => {
 
         <div class="stat-content">
           <div class="stat-label">您累计消费</div>
-          <div class="stat-value">{{ statistics.total_points_used }}</div>
+          <div class="stat-value">{{ stats.beansUsesd }}</div>
         </div>
       </div>
     </div>
@@ -127,32 +137,32 @@ onMounted(() => {
       <div v-for="(position, index) in positionList" :key="index" class="position-item">
         <div class="position-header">
           <div class="position-dot"></div>
-          <div class="position-name">岗位：{{ position.job_title }}</div>
+          <div class="position-name">岗位：{{ position.name }}</div>
           <div class="position-points">
-            报名点数值：{{ position.apply_cost }}
+            报名点数值：{{ position.beans }}
           </div>
         </div>
 
         <div class="position-stats">
           <div class="stat-group">
             <div class="stat-label">招聘人数</div>
-            <div class="stat-value">{{ position.fake_apply_count }}</div>
+            <div class="stat-value">{{ position.planTotal }}</div>
           </div>
           <div class="stat-group">
             <div class="stat-label">当日报名</div>
-            <div class="stat-value">{{ position.today_apply_count }}</div>
+            <div class="stat-value">{{ position.todayOrderTotal }}</div>
           </div>
           <div class="stat-group">
             <div class="stat-label">当日消费</div>
-            <div class="stat-value">{{ position.today_points_used }}</div>
+            <div class="stat-value">{{ position.beansTodayusesd }}</div>
           </div>
           <div class="stat-group">
             <div class="stat-label">累计报名</div>
-            <div class="stat-value">{{ position.total_apply_count }}</div>
+            <div class="stat-value">{{ position.orderTotal }}</div>
           </div>
           <div class="stat-group">
             <div class="stat-label">累计消费</div>
-            <div class="stat-value">{{ position.total_points_used }}</div>
+            <div class="stat-value">{{ position.beansUsesd }}</div>
           </div>
         </div>
       </div>

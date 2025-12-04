@@ -10,22 +10,16 @@ import { ArrowRightBold } from "@element-plus/icons-vue";
 import {
   acceptResumesJoB,
   getResumesListAPI,
-  getResumesNumAPI,
   rejectResumesJoB,
 } from "@/api/resume";
+import { getSimpleListAPI } from '@/api/user'
 
 const router = useRouter();
 const tableData = ref([]);
 const imStore = useIMStore();
+const applyStatusList = ref([]);
 const { company_name, name, userInfo } = storeToRefs(useAppStore());
 
-// 统计数据
-const stats = reactive({
-  pending: 0,
-  accepted: 0,
-  rejected: 0,
-  total: 0,
-});
 
 const handleChat = async (row) => {
   const customData = {
@@ -79,7 +73,6 @@ const handleAction = async (type, row) => {
       });
       await acceptResumesJoB({ application_ids: [row.id] });
       ElMessage.success("已设置为录取");
-      getResumesNum();
       getResumesList();
       break;
     case "report":
@@ -96,46 +89,50 @@ const handleAction = async (type, row) => {
         application_ids: [row.id],
         reject_reason: reject_reason.value,
       });
-      getResumesNum();
       getResumesList();
       ElMessage.success("已标记为不合适");
       break;
   }
 };
 
-async function getResumesNum() {
-  const res = await getResumesNumAPI();
-  if (res.code === 200) {
-    stats.pending = res.data.status_counts.auditing;
-    stats.accepted = res.data.status_counts.employed;
-    stats.rejected = res.data.status_counts.rejected;
-    stats.total = res.data.status_counts.total;
-  }
-}
 
 const loading = ref(false);
 async function getResumesList() {
   try {
     loading.value = true;
+    const recruitingStatus = applyStatusList.value.find(item => item.label === '待录取');
     const params = {
-      page: 1,
-      pageSize: 30,
-      status: "pending",
-      sort_order: "newest"
+      pageNo: 1,
+      pageSize: 20,
+      status: recruitingStatus?.value,
     };
     const res = await getResumesListAPI(params);
-    tableData.value = res.data.list;
+    if (res.code == 200) {
+      tableData.value = res.data.list;
+    }
   } catch (error) {
-    console.log(error);
-    ElMessage.error("获取简历列表失败");
   } finally {
     loading.value = false;
   }
 }
 
+
+// 获取字典数据
+async function getDictData() {
+  try {
+    // 获取简历状态字典
+    const res = await getSimpleListAPI({ type: 'apply_status' });
+    if (res.code === 200) {
+      applyStatusList.value = res.data;
+      await getResumesList();
+    }
+  } catch (error) {
+    console.error("获取字典数据失败:", error);
+  }
+}
+
 // 初始化
-getResumesNum();
-getResumesList();
+getDictData();
 </script>
 
 <template>

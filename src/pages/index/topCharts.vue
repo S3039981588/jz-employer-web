@@ -8,7 +8,7 @@
             <ArrowRightBold />
           </el-icon>
         </div>
-        <div class="value-section">{{ statusCounts.recent_applications }}</div>
+        <div class="value-section">{{ statusCounts.yesterdayTotal }}</div>
       </div>
       <el-image class="character-img" :src="femaleCharImg" fit="contain" />
     </div>
@@ -21,7 +21,7 @@
             <ArrowRightBold />
           </el-icon>
         </div>
-        <div class="value-section">{{ statusCounts.recent_applications_one_hour }}</div>
+        <div class="value-section">{{ statusCounts.lastOneHourTotal }}</div>
       </div>
       <el-image class="character-img" :src="maleCharImg" fit="contain" />
     </div>
@@ -35,35 +35,28 @@
             <ArrowRightBold />
           </el-icon>
         </div>
-
-
-        <el-tooltip content="点数与人民币比例 10:1" placement="top">
-          <el-icon class="info-icon">
-            <InfoFilled />
-          </el-icon>
-        </el-tooltip>
       </div>
 
       <div class="data-details">
         <div class="detail-item">
           <el-image class="detail-icon" :src="pointsIcon" fit="contain" />
           <div class="detail-text-content">
-            <span class="label">点剩余点数</span>
-            <span class="value">{{ statusCounts.available_points }}</span>
+            <span class="label">余额（￥）</span>
+            <span class="value">{{ statusCounts.beansBalance }}</span>
           </div>
         </div>
         <div class="detail-item">
           <el-image class="detail-icon" :src="dailyCostIcon" fit="contain" />
           <div class="detail-text-content">
             <span class="label">您当日消费</span>
-            <span class="value">{{ statusCounts.today_used_points }}</span>
+            <span class="value">{{ statusCounts.beansTodayUsesd }}</span>
           </div>
         </div>
         <div class="detail-item">
           <el-image class="detail-icon" :src="totalCostIcon" fit="contain" />
           <div class="detail-text-content">
             <span class="label">您累计消费</span>
-            <span class="value">{{ statusCounts.total_used_points }}</span>
+            <span class="value">{{ statusCounts.beansUsesd }}</span>
           </div>
         </div>
       </div>
@@ -90,15 +83,18 @@ const handleToPath = (path) => {
 };
 
 const statusCounts = ref({
-  recent_applications: 0,
-  recent_applications_one_hour: 0,
-  available_points: 0,
-  today_used_points: 0,
-  total_used_points: 0,
-  hourly_applications: 0,
-  daily_applications: 0,
-  total_applications: 0,
-  one_hour_applications_count: 0,
+  beansBalance: 0,
+  beansTodayUsesd: 0,
+  beansUsesd: 0,
+  freeBeansBalance: 0,
+  freeBeansTodayUsesd: 0,
+  freeBeansUsesd: 0,
+  lastOneHourTotal: 0,
+  payBeansBalance: 0,
+  payBeansTodayUsesd: 0,
+  payBeansUsesd: 0,
+  todayTotal: 0,
+  yesterdayTotal: 0,
 });
 
 getHomeStatus().then(e => {

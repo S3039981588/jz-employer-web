@@ -27,11 +27,6 @@ export async function getLoginSig() {
   }
 }
 
-export async function getConversationList() {
-  const res = await request.Get("/api/im/conversation_list/");
-  return res;
-}
-
 export async function getPhrases() {
   const res = await request.Get("/api/im/phrases/");
   return res;

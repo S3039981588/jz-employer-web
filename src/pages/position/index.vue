@@ -5,80 +5,56 @@ import check from "./check.vue";
 import Pagination from "@/components/Pagination.vue";
 import { getMyPushPosted, getMyPushPostedCount } from "@/api/position";
 import { useRouter } from "vue-router";
+import { getSimpleListAPI } from "@/api/user";
 
 const router = useRouter();
 
 // 状态定义
-const currentTable = ref("recruiting");
-const currentTab = ref("true");
+const currentTable = ref("");
+const currentTab = ref("");
 const searchKeyword = ref("");
 const tableData = ref([]);
-const allData = ref([]); // 存储所有数据
 const queryParams = ref({
-  page: 1,
-  size: 10,
+  pageNo: 1,
+  pageSize: 10,
 });
 const total = ref(0);
-const statusCounts = ref({
-  recruiting: 0,
-  ended: 0,
-  pending: 0,
-  rejected: 0,
-  paused: 0,
-});
+const statusCounts = ref({});
 
 // 监听 tab 切换
 watch([currentTable, currentTab], async () => {
-  queryParams.value.page = 1;
+  queryParams.value.pageNo = 1;
   await getList();
   await getCount();
 });
 
 // 处理搜索
 const handleSearch = async () => {
-  queryParams.value.page = 1;
+  queryParams.value.pageNo = 1;
   await getList();
 };
 
 // 处理分页变化
-const handleCurrentChange = ({ page, pageSize }) => {
-  queryParams.value.page = page;
-  queryParams.value.size = pageSize;
-  filterData();
-};
-
-// 过滤数据
-const filterData = () => {
-  let filteredData = [...allData.value];
-
-  // 根据搜索关键词过滤
-  if (searchKeyword.value) {
-    filteredData = filteredData.filter((item) =>
-      item.title?.includes(searchKeyword.value)
-    );
-  }
-
-  // 更新总数
-  total.value = filteredData.length;
-
-  // 计算分页数据
-  const start = (queryParams.value.page - 1) * queryParams.value.size;
-  const end = start + queryParams.value.size;
-
-  tableData.value = filteredData.slice(start, end);
+const handleCurrentChange = async ({ page, pageSize }) => {
+  queryParams.value.pageNo = page;
+  queryParams.value.pageSize = pageSize;
+  await getList();
 };
 
 // 获取数据
 async function getList() {
   try {
     const params = {
+      cate: currentTab.value,
       status: currentTable.value,
-      unlimited_location: currentTab.value,
+      name: searchKeyword.value,
+      pageNo: queryParams.value.pageNo,
+      pageSize: queryParams.value.pageSize,
     };
     const result = await getMyPushPosted(params);
     if (result.code === 200) {
-      allData.value = result.data.jobs;
-      filterData();
+      tableData.value = result.data.list;
+      total.value = result.data.total;
     }
   } catch (error) {
     console.error("获取数据失败:", error);
@@ -89,11 +65,11 @@ async function getList() {
 async function getCount() {
   try {
     const params = {
-      unlimited_location: currentTab.value,
+      cate: currentTab.value,
     };
     const result = await getMyPushPostedCount(params);
     if (result.code === 200) {
-      statusCounts.value = result.data.personal_counts;
+      statusCounts.value = result.data;
     }
   } catch (error) {
     console.error("获取总数失败:", error);
@@ -114,7 +90,32 @@ async function handleDetail(type) {
   });
 }
 
+// 获取字典表数据
+const jobCateList = ref([]);
+const postStatusList = ref([]);
+
+async function getDictData() {
+  try {
+    // 获取职位分类字典
+    const jobCateResult = await getSimpleListAPI({ type: 'job_cate' });
+    if (jobCateResult.code === 200) {
+      jobCateList.value = jobCateResult.data;
+      currentTab.value = jobCateList.value[0].value;
+    }
+
+    // 获取职位状态字典
+    const postStatusResult = await getSimpleListAPI({ type: 'post_status' });
+    if (postStatusResult.code === 200) {
+      postStatusList.value = postStatusResult.data;
+      currentTable.value = postStatusList.value[0].value;
+    }
+  } catch (error) {
+    console.error("获取字典数据失败:", error);
+  }
+}
+
 // 初始化
+getDictData();
 getList();
 getCount();
 </script>
@@ -123,28 +124,18 @@ getCount();
   <div class="position-container container">
     <div class="position-top">
       <el-tabs class="position-top-tabs" v-model="currentTab">
-        <el-tab-pane label="线上岗位" name="true" />
-        <el-tab-pane label="线下岗位" name="false" />
+        <el-tab-pane v-for="(item, index) in jobCateList" :key="index" :label="item.label" :name="item.value" />
       </el-tabs>
     </div>
     <!-- 选项卡 -->
     <div class="position-header">
       <el-tabs v-model="currentTable" class="position-tabs">
-        <el-tab-pane label="招聘中" name="recruiting">
-          <template #label> 招聘中 ({{ statusCounts.recruiting }}) </template>
+        <el-tab-pane v-for="(item, index) in postStatusList" :key="index" :label="item.label" :name="item.value">
+          <template #label> {{ item.label }} ({{ statusCounts[item.value] || 0 }}) </template>
         </el-tab-pane>
-        <el-tab-pane label="已结束" name="ended">
-          <template #label> 已结束 ({{ statusCounts.ended }}) </template>
-        </el-tab-pane>
-        <el-tab-pane label="审核中" name="pending">
-          <template #label> 审核中 ({{ statusCounts.pending }}) </template>
-        </el-tab-pane>
-        <el-tab-pane label="审核驳回" name="rejected">
-          <template #label> 审核驳回 ({{ statusCounts.rejected }}) </template>
-        </el-tab-pane>
-        <el-tab-pane label="暂停中" name="paused">
-          <template #label> 暂停中 ({{ statusCounts.paused }}) </template>
-        </el-tab-pane>
+        <!-- <el-tab-pane label="全部" name="all">
+          <template #label> 全部 ({{ statusCounts.total || 0 }}) </template>
+        </el-tab-pane> -->
       </el-tabs>
 
       <div class="filter-row">
@@ -173,7 +164,7 @@ getCount();
       <check v-for="item in tableData" :key="item.id" :item="item" @refresh="refresh" />
     </div>
 
-    <Pagination :total="total" :page-size="queryParams.size" :current-page="queryParams.page"
+    <Pagination :total="total" :page-size="queryParams.pageSize" :current-page="queryParams.pageNo"
       @change="handleCurrentChange" />
   </div>
 </template>

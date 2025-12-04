@@ -8,119 +8,74 @@
       </template>
 
       <el-form ref="formRef" :model="formData" :rules="rules" label-width="120px" class="position-form">
-        <el-form-item label="职位类型" prop="unlimited_location">
-          <el-radio-group v-model="formData.unlimited_location">
-            <el-radio :value="true">线上岗位</el-radio>
-            <el-radio :value="false">线下岗位</el-radio>
-          </el-radio-group>
+        <el-form-item label="职位类型" prop="cate">
+          <el-select v-model="formData.cate" placeholder="请选择职位类型" :disabled="type === 'view'">
+            <el-option v-for="item in jobCateList" :key="item.value" :label="item.label" :value="item.value" />
+          </el-select>
         </el-form-item>
 
-
-        <el-form-item label="职位名称" prop="title">
-          <el-input :disabled="type === 'view'" v-model="formData.title" placeholder="请输入职位名称" maxlength="20" />
+        <el-form-item label="二级分类" prop="secondCateId">
+          <el-select v-model="formData.secondCateId" placeholder="请先选择职位类型"
+            :disabled="type === 'view' || !formData.cate">
+            <el-option v-for="item in secondCateList" :key="item.value" :label="item.label" :value="item.value" />
+          </el-select>
         </el-form-item>
 
-        <el-form-item label="职位描述" prop="job_details">
-          <el-input :disabled="type === 'view'" v-model="formData.job_details" type="textarea" :rows="6"
+        <el-form-item label="职位名称" prop="name">
+          <el-input :disabled="type === 'view'" v-model="formData.name" placeholder="请输入职位名称" maxlength="50" />
+        </el-form-item>
+
+        <el-form-item label="职位描述" prop="postDesc">
+          <el-input :disabled="type === 'view'" v-model="formData.postDesc" type="textarea" :rows="6"
             placeholder="请详细描述职位的责任和工作内容" maxlength="1000" />
         </el-form-item>
 
-        <el-form-item label="职位要求" prop="requirements">
-          <el-input :disabled="type === 'view'" v-model="formData.requirements" type="textarea" :rows="6"
+        <el-form-item label="职位要求" prop="postRequire">
+          <el-input :disabled="type === 'view'" v-model="formData.postRequire" type="textarea" :rows="6"
             placeholder="请描述应聘人员的要求" maxlength="500" />
         </el-form-item>
 
-        <el-form-item label="薪资类型" prop="salaryType">
-          <el-radio-group v-model="formData.salaryType" :disabled="type === 'view'">
-            <el-radio value="fixed">固定薪资</el-radio>
-            <el-radio value="range">范围薪资</el-radio>
-          </el-radio-group>
+        <el-form-item label="结薪方式" prop="salarySettlementWay">
+          <el-select v-model="formData.salarySettlementWay" placeholder="请选择结薪方式" :disabled="type === 'view'">
+            <el-option v-for="item in salarySettlementWayList" :key="item.value" :label="item.label"
+              :value="item.value" />
+          </el-select>
         </el-form-item>
 
-        <template v-if="formData.salaryType === 'fixed'">
-          <el-form-item label="薪资" prop="salary">
-            <div class="salary-range">
-              <el-input-number :disabled="type === 'view'" v-model="formData.salary" :min="1" :precision="0"
-                placeholder="请输入数值" class="salary-input">
-              </el-input-number>
-              <el-select v-model="formData.salaryUnit" style="width: 100px" :disabled="type === 'view'">
-                <el-option label="小时" value="小时" />
-                <el-option label="天" value="天" />
-                <el-option label="周" value="周" />
-                <el-option label="月" value="月" />
-                <el-option label="次" value="次" />
-              </el-select>
-            </div>
-          </el-form-item>
-        </template>
+        <el-form-item label="薪资设置">
+          <el-checkbox v-model="formData.salaryFace" :disabled="type === 'view'">面议</el-checkbox>
+        </el-form-item>
 
-        <template v-else>
-          <el-form-item label="薪资范围" prop="salaryRange">
+        <template v-if="!formData.salaryFace">
+          <el-form-item label="薪资范围" prop="salaryMin">
             <div class="salary-range">
               <el-input-number v-model="formData.salaryMin" :min="1" :precision="0" placeholder="最小值"
                 class="salary-input" :disabled="type === 'view'" />
               <span class="range-separator">-</span>
               <el-input-number v-model="formData.salaryMax" :min="formData.salaryMin || 1" :precision="0"
                 placeholder="最大值" class="salary-input" :disabled="type === 'view'" />
-              <el-select v-model="formData.salaryUnit" style="width: 100px" :disabled="type === 'view'">
-                <el-option label="小时" value="小时" />
-                <el-option label="天" value="天" />
-                <el-option label="周" value="周" />
-                <el-option label="月" value="月" />
-                <el-option label="次" value="次" />
+              <el-select v-model="formData.salaryUnit" style="width: 120px" :disabled="type === 'view'">
+                <el-option v-for="item in salaryUnitList" :key="item.value" :label="item.label" :value="item.value" />
               </el-select>
             </div>
           </el-form-item>
         </template>
 
-        <!-- <el-form-item
-          label="工作地点"
-          prop="location"
-          v-if="formData.unlimited_location === false"
-        >
-          <el-select
-            v-model="formData.location"
-            placeholder="请选择工作地点"
-            style="width: 100%"
-          >
-          </el-select>
-        </el-form-item> -->
-
-        <el-form-item label="工作日期" prop="workDateType">
-          <el-radio-group v-model="formData.workDateType" :disabled="type === 'view'">
-            <el-radio value="long">长期兼职</el-radio>
-            <el-radio value="short">短期兼职</el-radio>
-          </el-radio-group>
-        </el-form-item>
-        <el-form-item v-if="formData.workDateType === 'long'" prop="workDate">
-          <el-checkbox-group v-model="formData.workDate" :disabled="type === 'view'">
-            <el-checkbox value="任意日期">任意日期</el-checkbox>
-            <el-checkbox value="周末节假日">周末节假日</el-checkbox>
-            <el-checkbox value="工作日">工作日</el-checkbox>
-            <el-checkbox value="依据个人时间安排">依据个人时间安排</el-checkbox>
-          </el-checkbox-group>
-        </el-form-item>
-
-        <el-form-item v-else prop="shortWorkDate">
-          <div class="w-1/2">
-            <el-date-picker v-model="formData.shortWorkDate" type="daterange" range-separator="至"
-              start-placeholder="开始日期" end-placeholder="结束日期" :shortcuts="dateShortcuts" :disabled="type === 'view'" />
+        <el-form-item label="年龄要求" prop="ageMin">
+          <div class="age-range">
+            <el-input-number v-model="formData.ageMin" :min="1" :max="100" :precision="0" placeholder="最小年龄（不填不限）"
+              class="age-input" :disabled="type === 'view'" />
+            <span class="range-separator">-</span>
+            <el-input-number v-model="formData.ageMax" :min="formData.ageMin || 1" :max="100" :precision="0"
+              placeholder="最大年龄（不填不限）" class="age-input" :disabled="type === 'view'" />
           </div>
         </el-form-item>
 
-        <el-form-item label="工作时段" prop="workTime">
-          <el-radio-group v-model="formData.workTime" :disabled="type === 'view'">
-            <el-radio value="any">不限</el-radio>
-            <el-radio value="custom">自定义</el-radio>
+        <el-form-item label="性别要求" prop="sex">
+          <el-radio-group v-model="formData.sex" :disabled="type === 'view'">
+            <el-radio :label="null">不限</el-radio>
+            <el-radio v-for="item in sexList" :key="item.value" :label="item.value">{{ item.label }}</el-radio>
           </el-radio-group>
-        </el-form-item>
-
-        <el-form-item v-if="formData.workTime === 'custom'" prop="workTimeRange" :disabled="type === 'view'">
-          <div class="w-1/2">
-            <el-time-picker is-range v-model="formData.workTimeRange" range-separator="至" start-placeholder="开始时间"
-              end-placeholder="结束时间" placeholder="选择时间范围" value-format="HH:mm:ss" :disabled="type === 'view'">
-            </el-time-picker>
-          </div>
         </el-form-item>
 
         <div class="form-actions" v-if="type !== 'view'">
@@ -139,122 +94,217 @@ import {
   createPosition,
   positionDetail,
   updatePosition,
+  getPostCateList,
 } from "@/api/position";
+import { getSimpleListAPI } from "@/api/user";
 import { ElMessage } from "element-plus";
 import { useRouter, useRoute } from "vue-router";
 import dayjs from "dayjs";
 
 const router = useRouter();
 const formRef = ref(null);
+const jobCateList = ref([]);
+const secondCateList = ref([]);
+const salaryUnitList = ref([]);
+const salarySettlementWayList = ref([]);
+const sexList = ref([]);
+
 const formData = reactive({
-  unlimited_location: true,
-  title: "",
-  job_details: "",
-  requirements: "",
-  salaryType: "fixed",
-  salary: null,
+  cate: "",
+  secondCateId: null,
+  name: "",
+  postDesc: "",
+  postRequire: "",
+  salaryFace: false,
   salaryMin: null,
   salaryMax: null,
-  salaryUnit: "天",
-  salaryRange: "",
-  location: "",
-  workDateType: "long",
-  workDate: [],
-  shortWorkDate: null,
-  workTime: "any",
-  workTimeRange: null,
+  salaryUnit: "元/月",
+  salarySettlementWay: "",
+  ageMin: null,
+  ageMax: null,
+  sex: null,
 });
 
 const rules = {
-  unlimited_location: [
+  cate: [
     { required: true, message: "请选择职位类型", trigger: "change" },
   ],
-  title: [{ required: true, message: "请输入职位名称", trigger: "blur" }],
-  job_details: [{ required: true, message: "请输入职位描述", trigger: "blur" }],
-  requirements: [
+  secondCateId: [
+    { required: true, message: "请选择二级分类", trigger: "change" },
+  ],
+  name: [{ required: true, message: "请输入职位名称", trigger: "blur" }],
+  postDesc: [{ required: true, message: "请输入职位描述", trigger: "blur" }],
+  postRequire: [
     { required: true, message: "请输入职位要求", trigger: "blur" },
   ],
-  salaryType: [
-    { required: true, message: "请选择薪资类型", trigger: "change" },
+  salarySettlementWay: [
+    { required: true, message: "请选择结薪方式", trigger: "change" },
   ],
-  salary: [
-    { required: true, message: "请输入薪资", trigger: "blur" },
-    { type: "number", min: 1, message: "薪资必须大于0", trigger: "blur" },
-  ],
-  salaryRange: [
-    { required: true, message: "请输入薪资范围", trigger: "blur" },
+  salaryMin: [
     {
       validator: (rule, value, callback) => {
-        if (
-          formData.salaryMin &&
-          formData.salaryMax &&
-          formData.salaryMin > formData.salaryMax
-        ) {
+        if (!formData.salaryFace && !value) {
+          callback(new Error("请输入最小薪资"));
+        } else {
+          callback();
+        }
+      },
+      trigger: "blur"
+    },
+  ],
+  salaryMax: [
+    {
+      validator: (rule, value, callback) => {
+        if (!formData.salaryFace && !value) {
+          callback(new Error("请输入最大薪资"));
+        } else if (!formData.salaryFace && formData.salaryMin && value && formData.salaryMin > value) {
           callback(new Error("最小薪资不能大于最大薪资"));
         } else {
           callback();
         }
       },
-      trigger: "blur",
+      trigger: "blur"
     },
   ],
-  location: [{ required: true, message: "请选择工作地点", trigger: "change" }],
-  workDateType: [
-    { required: true, message: "请选择工作日期类型", trigger: "change" },
-  ],
-  workDate: [{ required: true, message: "请选择工作日期", trigger: "change" }],
-  workTime: [{ required: true, message: "请选择工作时段", trigger: "change" }],
-  workTimeRange: [
-    { required: true, message: "请选择工作时段", trigger: "change" },
+  ageMax: [
+    {
+      validator: (rule, value, callback) => {
+        if (formData.ageMin && value && formData.ageMin > value) {
+          callback(new Error("最小年龄不能大于最大年龄"));
+        } else {
+          callback();
+        }
+      },
+      trigger: "blur"
+    },
   ],
 };
 
-const job_id = useRoute().query.id;
+const id = useRoute().query.id;
 const type = useRoute().query.type;
 
-watch(
-  () => [formData.salaryMin, formData.salaryMax],
-  (newVal) => {
-    if (newVal[0] && newVal[1]) {
-      formData.salaryRange = newVal[0] + "-" + newVal[1];
-    }
+// 存储所有二级分类数据
+const allSecondCateData = ref([]);
+
+// 监听一级分类变化，过滤二级分类
+watch(() => formData.cate, (newCate) => {
+  if (newCate) {
+    filterSecondCateList(newCate);
+  } else {
+    secondCateList.value = [];
+    formData.secondCateId = null;
   }
-);
+});
+
+// 获取二级分类列表
+async function getSecondCateList() {
+  try {
+    const res = await getPostCateList();
+    if (res.code === 200) {
+      allSecondCateData.value = res.data;
+      // 如果已经选择了一级分类，过滤二级分类
+      if (formData.cate) {
+        filterSecondCateList(formData.cate);
+      }
+    }
+  } catch (error) {
+    console.error("获取二级分类失败:", error);
+  }
+}
+
+// 根据一级分类过滤二级分类
+function filterSecondCateList(cate) {
+  const cateGroup = allSecondCateData.value.find(item => item.name === cate);
+  if (cateGroup && cateGroup.children) {
+    // 将children数组转换为下拉选项格式
+    secondCateList.value = cateGroup.children.map(child => ({
+      label: child.name,
+      value: child.id
+    }));
+
+    // 如果当前选中的二级分类不在新列表中，清空选择
+    if (formData.secondCateId) {
+      const exists = secondCateList.value.find(item => item.value === formData.secondCateId);
+      if (!exists) {
+        formData.secondCateId = null;
+      }
+    }
+  } else {
+    secondCateList.value = [];
+    formData.secondCateId = null;
+  }
+}
+
+// 获取字典数据
+async function getDictData() {
+  try {
+    // 获取职位分类字典
+    const jobCateResult = await getSimpleListAPI({ type: 'job_cate' });
+    if (jobCateResult.code === 200) {
+      jobCateList.value = jobCateResult.data;
+      if (jobCateList.value.length > 0 && !formData.cate) {
+        formData.cate = jobCateList.value[0].value;
+      }
+    }
+
+    // 获取二级分类数据
+    await getSecondCateList();
+
+    // 获取薪资单位字典
+    const salaryUnitResult = await getSimpleListAPI({ type: 'salary_unit' });
+    if (salaryUnitResult.code === 200) {
+      salaryUnitList.value = salaryUnitResult.data;
+    }
+
+    // 获取结薪方式字典
+    const salarySettlementWayResult = await getSimpleListAPI({ type: 'salary_settlement_way' });
+    if (salarySettlementWayResult.code === 200) {
+      salarySettlementWayList.value = salarySettlementWayResult.data;
+      // 只在新建模式下设置默认值
+      if (salarySettlementWayList.value.length > 0 && !formData.salarySettlementWay && !id) {
+        formData.salarySettlementWay = salarySettlementWayList.value[0].value;
+      }
+    }
+
+    // 获取性别字典
+    const sexResult = await getSimpleListAPI({ type: 'system_user_sex' });
+    if (sexResult.code === 200) {
+      sexList.value = sexResult.data;
+    }
+  } catch (error) {
+    console.error("获取字典数据失败:", error);
+  }
+}
 async function getPositionDetail() {
-  let res = await positionDetail({ job_id });
+  let res = await positionDetail({ postId: id });
 
   if (res.code === 200) {
     const data = res.data;
+    
     // 基本信息
-    formData.unlimited_location = data.unlimited_location;
-    formData.title = data.title;
-    formData.job_details = data.job_details;
-    formData.requirements = data.requirements;
-
+    formData.cate = data.cate || "";
+    formData.secondCateId = data.secondCateId || null;
+    formData.name = data.name || "";
+    formData.postDesc = data.postDesc || "";
+    formData.postRequire = data.postRequire || "";
+    
     // 薪资信息
-    const salaryInfo = parseSalary(data.salary);
-    formData.salaryType = salaryInfo.type;
-    formData.salary = salaryInfo.fixed;
-    formData.salaryMin = salaryInfo.min;
-    formData.salaryMax = salaryInfo.max;
-    formData.salaryUnit = salaryInfo.unit;
-
-    // 工作日期
-    const workDateInfo = parseWorkDate(data.work_date);
-    formData.workDateType = workDateInfo.type;
-    if (workDateInfo.type === "long") {
-      formData.workDate = workDateInfo.dates;
-    } else {
-      formData.shortWorkDate = workDateInfo.dates;
-    }
-
-    // 工作时间
-    const workTimeInfo = parseWorkTime(data.work_time);
-
-    formData.workTime = workTimeInfo.type;
-    if (workTimeInfo.type === "custom") {
-      formData.workTimeRange = workTimeInfo.times;
-    }
+    formData.salaryFace = data.salaryFace || false;
+    formData.salaryMin = data.salaryMin || null;
+    formData.salaryMax = data.salaryMax || null;
+    formData.salaryUnit = data.salaryUnit || "元/月";
+    // 结薪方式：转为字符串类型以匹配字典数据
+    formData.salarySettlementWay = data.settlementWay !== null && data.settlementWay !== undefined 
+      ? String(data.settlementWay) 
+      : "";
+    
+    // 年龄和性别要求
+    formData.ageMin = data.ageMin || null;
+    formData.ageMax = data.ageMax || null;
+    // 性别：转为字符串类型以匹配字典数据
+    formData.sex = data.sex !== null && data.sex !== undefined 
+      ? String(data.sex) 
+      : null;
   }
 }
 
@@ -359,50 +409,49 @@ const handleSubmit = async () => {
   if (!formRef.value) return;
   await formRef.value.validate((valid) => {
     if (valid) {
-      const salary =
-        formData.salaryType === "fixed"
-          ? `${formData.salary}/${formData.salaryUnit}`
-          : `${formData.salaryMin}-${formData.salaryMax}/${formData.salaryUnit}`;
-
-      const work_date =
-        formData.workDateType === "long"
-          ? formData.workDate.join(",")
-          : formData.shortWorkDate
-            .map((date) => dayjs(date).format("YYYY-MM-DD"))
-            .join("至");
-
-      const work_time =
-        formData.workTime === "any"
-          ? "不限"
-          : formData.workTimeRange
-            .map((date) => {
-              return dayjs(date).format("HH:mm:ss");
-            })
-            .join("-");
-
       const params = {
-        city: "",
-        job_details: formData.job_details,
-        job_title: formData.title,
-        requirements: formData.requirements,
-        salary,
-        unlimited_location: formData.unlimited_location,
-        work_date,
-        work_time,
+        name: formData.name,
+        cate: formData.cate,
+        secondCateId: formData.secondCateId,
+        postDesc: formData.postDesc,
+        postRequire: formData.postRequire,
+        salaryFace: formData.salaryFace,
+        // 结薪方式：转为数字类型提交给后端
+        salarySettlementWay: formData.salarySettlementWay ? Number(formData.salarySettlementWay) : null,
       };
 
-      if (job_id) {
-        params.job_id = job_id;
+      // 如果不是面议，添加薪资信息
+      if (!formData.salaryFace) {
+        params.salaryMin = formData.salaryMin;
+        params.salaryMax = formData.salaryMax;
+        params.salaryUnit = formData.salaryUnit;
+      }
+
+      // 添加年龄要求（不填则不传）
+      if (formData.ageMin) {
+        params.ageMin = formData.ageMin;
+      }
+      if (formData.ageMax) {
+        params.ageMax = formData.ageMax;
+      }
+
+      // 添加性别要求（不限则不传），转为数字类型提交给后端
+      if (formData.sex !== null && formData.sex !== undefined) {
+        params.sex = Number(formData.sex);
+      }
+
+      if (id) {
+        params.id = id;
         updatePosition(params).then((res) => {
           if (res.code === 200) {
-            ElMessage.success(res.message);
+            ElMessage.success(res.message || "修改成功");
             router.back();
           }
         });
       } else {
         createPosition(params).then((res) => {
           if (res.code === 200) {
-            ElMessage.success(res.message);
+            ElMessage.success(res.message || "创建成功");
             router.back();
           }
         });
@@ -411,8 +460,9 @@ const handleSubmit = async () => {
   });
 };
 
-onMounted(() => {
-  if (job_id) {
+onMounted(async () => {
+  await getDictData();
+  if (id) {
     getPositionDetail();
   }
 });
@@ -476,6 +526,20 @@ onMounted(() => {
 
       .salary-input {
         width: 180px;
+      }
+
+      .range-separator {
+        color: #909399;
+      }
+    }
+
+    .age-range {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+
+      .age-input {
+        width: 220px;
       }
 
       .range-separator {

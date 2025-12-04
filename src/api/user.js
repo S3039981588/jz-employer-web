@@ -36,8 +36,12 @@ export function changePasswordAPI(data) {
   return request.Post("/change-pwd", data);
 }
 
-export function getRoleList() {
-  return request.Get("/api/web/role/list/");
+/**
+ * 获取字典数据
+ * @param {Object} params - 查询参数
+ */
+export function getSimpleListAPI(params) {
+  return request.Get("/simple-list", { params });
 }
 
 // 获取子账号列表
