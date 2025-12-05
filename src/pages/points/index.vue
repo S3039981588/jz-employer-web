@@ -154,7 +154,7 @@ onMounted(async () => {
           </div>
           <div class="stat-group">
             <div class="stat-label">当日消费</div>
-            <div class="stat-value">{{ position.beansTodayusesd }}</div>
+            <div class="stat-value">{{ position.beansTodayUsesd }}</div>
           </div>
           <div class="stat-group">
             <div class="stat-label">累计报名</div>

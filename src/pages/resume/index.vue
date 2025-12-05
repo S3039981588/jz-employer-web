@@ -24,6 +24,8 @@ const { company_name, name, userInfo } = storeToRefs(useAppStore());
 // Tab 切换
 const activeTab = ref("");
 const applyStatusList = ref([]);
+// 性别字典
+const genderOptions = ref([]);
 
 // 搜索关键词
 const searchKeyword = ref("");
@@ -68,12 +70,6 @@ const stats = reactive({
   total: 0,
 });
 
-// 性别选项
-const genderOptions = [
-  { label: "全部", value: "" },
-  { label: "男", value: "male" },
-  { label: "女", value: "female" },
-];
 
 // 排序选项
 const sortOptions = [
@@ -253,7 +249,7 @@ const handleExport = () => {
       const params = {
         status: activeTab.value,
         keyword: searchKeyword.value,
-        sex: filters.gender,
+        ...(filters.gender !== 0 && { sex: filters.gender }), // 只有选择了具体性别才传sex参数
         ...(handleDate.length > 0 && { handleDate }),
         isAsc: filters.sort_order,
       };
@@ -287,13 +283,35 @@ async function getResumesList() {
       ...pagination,
       status: activeTab.value,
       keyword: searchKeyword.value,
-      sex: filters.gender,
+      ...(filters.gender !== 0 && { sex: filters.gender }), // 只有选择了具体性别才传sex参数
       ...(handleDate.length > 0 && { handleDate }),
       isAsc: filters.sort_order,
     };
     const res = await getResumesListAPI(params);
     selectedRows.value = [];
-    tableData.value = res.data.list;
+    
+    // 转换后端数据格式为组件期望的格式
+    tableData.value = (res.data.list || []).map(item => ({
+      id: item.id,
+      status: item.status, // 保持后端原有状态
+      created_time: item.createTime,
+      im_id: item.customerId, // IM ID 使用客户ID
+      applicant: {
+        name: item.username,
+        phone: item.customerMobile,
+        gender: item.sex === 1 ? 'M' : 'F', // 1-男, 2-女
+        birthday: item.age, // 年龄
+        occupation: item.customerJob,
+        avatar: item.avatar // 头像
+      },
+      job: {
+        id: item.postId,
+        title: item.postName,
+        salary: null // 后端未返回薪资
+      },
+      reject_reason: item.reason
+    }));
+    
     pagination.total = res.data.total;
   } catch (error) {
     console.log(error);
@@ -306,14 +324,30 @@ async function getResumesList() {
 // 获取字典数据
 async function getDictData() {
   try {
-    // 获取简历状态字典
-    const postStatusResult = await getSimpleListAPI({ type: 'apply_status' });
+    // 并行获取字典数据
+    const [postStatusResult, genderResult] = await Promise.all([
+      getSimpleListAPI({ type: 'apply_status' }),
+      getSimpleListAPI({ type: 'system_user_sex' })
+    ]);
+
+    // 处理简历状态字典
     if (postStatusResult.code === 200) {
       applyStatusList.value = postStatusResult.data;
       activeTab.value = applyStatusList.value[0].value;
-      await getResumesNum();
-      await getResumesList();
     }
+
+    // 处理性别字典
+    if (genderResult.code === 200) {
+      // 添加“全部”选项
+      genderOptions.value = [
+        { label: '全部', value: 0 },
+        ...genderResult.data
+      ];
+    }
+
+    // 获取数据
+    await getResumesNum();
+    await getResumesList();
   } catch (error) {
     console.error("获取字典数据失败:", error);
   }
@@ -368,9 +402,7 @@ getDictData();
 
             <div class="filter-item">
               <el-select v-model="filters.gender" placeholder="请选择性别" clearable class="filter-select">
-                <el-option label="全部" :value="0" />
-                <el-option label="男" value="MALE" />
-                <el-option label="女" value="FEMALE" />
+                <el-option v-for="item in genderOptions" :key="item.value" :label="item.label" :value="item.value" />
               </el-select>
             </div>
 

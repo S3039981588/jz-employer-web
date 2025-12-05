@@ -1,14 +1,21 @@
 <script setup>
-import { sendSafeSmsCodeAPI, registerAPI } from "@/api/login";
+import { sendSafeSmsCodeAPI, registerAPI, getAuthStatusAPI } from "@/api/login";
+import { getSimpleListAPI } from "@/api/user";
 import { useCountdown } from "@vueuse/core";
 import { ElMessage } from "element-plus";
 import { ref, reactive } from "vue";
 import { useRouter } from "vue-router";
+import { useAppStore } from "@/stores/appStore";
 import { User, Message, Phone } from "@element-plus/icons-vue";
 import loginImg from "@/assets/image/loginImg.png";
 import { Verify } from "@/components/Verifition";
 
 const router = useRouter();
+const appStore = useAppStore();
+
+// 字典数据
+const auditStatusDict = ref([]);
+const employerTypeDict = ref([]);
 
 // 表单数据
 const formData = reactive({
@@ -21,7 +28,9 @@ const formData = reactive({
 // 滑块验证码相关
 const isCaptchaVerified = ref(false);
 const verifyRef = ref(null);
+const verifyRegisterRef = ref(null); // 注册按钮的滑块验证
 const captchaVerification = ref("");
+const registerCaptchaVerification = ref(""); // 注册按钮的验证参数
 
 // 表单验证规则
 const validatePhone = (rule, value, callback) => {
@@ -123,7 +132,7 @@ const handleCaptchaSuccess = async (params) => {
   }
 };
 
-// 注册
+// 注册按钮点击 - 先验证滑块
 const handleRegister = async () => {
   if (!formRef.value) return;
 
@@ -135,22 +144,204 @@ const handleRegister = async () => {
       return;
     }
 
+    // 如果还没有验证滑块，先拉起滑块验证
+    if (!registerCaptchaVerification.value) {
+      verifyRegisterRef.value.show();
+      return;
+    }
+
+    await doRegister();
+  } catch (error) {
+    console.error("注册失败:", error);
+  }
+};
+
+// 执行注册
+const doRegister = async () => {
+  try {
     const result = await registerAPI({
       phone: formData.phone,
       code: formData.code,
-      name: formData.name
+      name: formData.name,
+      captchaVerification: registerCaptchaVerification.value
     });
 
     if (result.code === 200) {
-      ElMessage.success("注册成功，即将跳转到登录页");
-      setTimeout(() => {
-        router.push("/login");
-      }, 1500);
+      ElMessage.success("注册成功");
+      
+      // 保存用户登录信息到 store（参考登录页面的逻辑）
+      if (result.data) {
+        // 映射API返回的字段到appStore需要的格式
+        appStore.requestLoginBody = {
+          token: result.data.token,
+          phone: result.data.mobile || "",
+          level: result.data.level || 0,
+          company_name: result.data.pname || "",
+          name: result.data.username || result.data.pname || "",
+          avatar: result.data.avatar || "",
+          userId: result.data.userId,
+        };
+
+        // 同时更新userInfo
+        appStore.updateUserInfo({
+          phone: result.data.mobile || "",
+          name: result.data.username || result.data.pname || "",
+          avatar_path: result.data.avatar || "",
+          level: result.data.level || 0,
+          userId: result.data.userId,
+          avatar: result.data.avatar || "",
+          username: result.data.username || "",
+          mobile: result.data.mobile || "",
+          pid: result.data.pid,
+          pname: result.data.pname,
+        });
+      }
+      
+      // 注册成功后直接处理登录逻辑
+      await handleAfterRegister(result.data);
     } else {
       ElMessage.error(result?.msg || "注册失败");
+      // 注册失败，重置验证
+      registerCaptchaVerification.value = "";
     }
   } catch (error) {
     console.error("注册失败:", error);
+    registerCaptchaVerification.value = "";
+  }
+};
+
+// 注册按钮的滑块验证成功回调
+const handleRegisterCaptchaSuccess = async (params) => {
+  try {
+    registerCaptchaVerification.value = params.captchaVerification;
+    await doRegister();
+  } catch (error) {
+    registerCaptchaVerification.value = "";
+  }
+};
+
+// 注册成功后处理（相当于登录逻辑）
+const handleAfterRegister = async (userData) => {
+  try {
+    // 并发获取字典数据
+    const [auditStatusResult, employerTypeResult] = await Promise.all([
+      getSimpleListAPI({ type: "audit_status" }),
+      getSimpleListAPI({ type: "employer_type" })
+    ]);
+    
+    if (auditStatusResult?.code === 200) {
+      auditStatusDict.value = auditStatusResult.data || [];
+    }
+    
+    if (employerTypeResult?.code === 200) {
+      employerTypeDict.value = employerTypeResult.data || [];
+    }
+
+    // 检查认证状态
+    const certStatus = await checkRegistrationStatus();
+    if (certStatus) {
+      handleCertificationStatus(certStatus);
+    } else {
+      router.push("/home");
+    }
+  } catch (error) {
+    console.error("注册后处理失败:", error);
+    router.push("/home");
+  }
+};
+
+// 检查注册状态
+const checkRegistrationStatus = async () => {
+  try {
+    const result = await getAuthStatusAPI();
+    if (result?.code === 200) {
+      return result.data;
+    }
+    return null;
+  } catch (error) {
+    console.error("获取认证状态失败:", error);
+    return null;
+  }
+};
+
+// 获取字典信息
+const getAuditStatusInfo = (value) => {
+  return auditStatusDict.value.find(item => item.value == value);
+};
+
+const getEmployerTypeInfo = (value) => {
+  return employerTypeDict.value.find(item => item.value == value);
+};
+
+// 处理认证状态
+const handleCertificationStatus = (certData) => {
+  const { name, employerType, authStatus, authFailDesc } = certData;
+
+  // 保存认证状态到 store
+  appStore.updateVerificationStatus(certData);
+
+  // 获取审核状态和企业类型信息
+  const statusInfo = getAuditStatusInfo(authStatus);
+  const employerTypeInfo = getEmployerTypeInfo(employerType);
+  
+  console.log("认证数据:", {
+    name,
+    employerType,
+    employerTypeLabel: employerTypeInfo?.label,
+    authStatus,
+    authStatusLabel: statusInfo?.label,
+    authFailDesc
+  });
+
+  // 判断是企业还是个人（根据字典表的label）
+  const isCompany = employerTypeInfo?.label?.includes("企业");
+  const isPersonal = employerTypeInfo?.label?.includes("个人");
+
+  // 根据 authStatus 的值进行判断（0-未审核, 1-审核中, 2-已通过, 3-已拒绝）
+  if (authStatus === 2 || authStatus === "2") {
+    // 已通过认证，跳转首页
+    const typeLabel = employerTypeInfo?.label || "用户";
+    ElMessage.success(`欢迎，${name || typeLabel}`);
+    router.push("/home");
+  } else if (authStatus === 1 || authStatus === "1") {
+    // 审核中
+    const statusLabel = statusInfo?.label || "审核中";
+    const typeLabel = employerTypeInfo?.label || "";
+    ElMessage.warning(`您的${typeLabel}认证${statusLabel}，请耐心等待`);
+    router.push("/certification/pending");
+  } else if (authStatus === 3 || authStatus === "3") {
+    // 认证被拒绝
+    if (authFailDesc) {
+      ElMessage.error(`认证未通过：${authFailDesc}`);
+    } else {
+      ElMessage.error("认证未通过，请重新提交认证信息");
+    }
+
+    // 根据企业类型跳转到对应的认证页面
+    if (isCompany) {
+      router.push("/certification/company");
+    } else if (isPersonal) {
+      router.push("/certification/personal");
+    } else {
+      router.push("/certification/select");
+    }
+  } else if (authStatus === 0 || authStatus === "0") {
+    // 未审核，需要填写认证信息
+    const typeLabel = employerTypeInfo?.label || "";
+    ElMessage.info(`请完善您的${typeLabel}认证信息`);
+    
+    // 根据企业类型跳转到对应的认证填写页面
+    if (isCompany) {
+      router.push("/certification/company");
+    } else if (isPersonal) {
+      router.push("/certification/personal");
+    } else {
+      router.push("/certification/select");
+    }
+  } else {
+    // 未知状态，跳转到认证选择页面
+    ElMessage.info("请先完成认证");
+    router.push("/certification/select");
   }
 };
 
@@ -276,13 +467,22 @@ const handleContactUs = () => {
       <span>联系我们</span>
     </button>
 
-    <!-- 滑块验证码组件 -->
+    <!-- 发送验证码的滑块验证组件 -->
     <Verify 
       ref="verifyRef" 
       mode="pop" 
       captchaType="blockPuzzle" 
       :imgSize="{ width: '310px', height: '155px' }"
       @success="handleCaptchaSuccess" 
+    />
+    
+    <!-- 注册按钮的滑块验证组件 -->
+    <Verify 
+      ref="verifyRegisterRef" 
+      mode="pop" 
+      captchaType="blockPuzzle" 
+      :imgSize="{ width: '310px', height: '155px' }"
+      @success="handleRegisterCaptchaSuccess" 
     />
   </div>
 </template>

@@ -57,12 +57,6 @@ async function getMessagesList() {
     loading.value = false;
   }
 }
-async function readMessage() {
-  if (unreadCount.value > 0) {
-    await readMessageAPI();
-    await getNotReadCount()
-  }
-}
 async function readAll() {
   await readMessageAPI();
   await getNotReadCount();
@@ -89,7 +83,7 @@ init();
 
 <template>
   <el-popover placement="bottom-end" :width="400" trigger="click" popper-class="message-popover"
-    @after-enter="() => { readMessage(); isPopoverActive = true; }" @after-leave="isPopoverActive = false">
+    @after-enter="() => { isPopoverActive = true; }" @after-leave="isPopoverActive = false">
     <template #reference>
       <div class="message-btn" :class="{ 'is-selected': isPopoverActive }" @mouseenter="isHovering = true"
         @mouseleave="isHovering = false">

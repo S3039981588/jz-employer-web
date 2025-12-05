@@ -71,7 +71,7 @@ const handleAction = async (type, row) => {
         cancelButtonText: "取消",
         type: "success",
       });
-      await acceptResumesJoB({ application_ids: [row.id] });
+      await acceptResumesJoB({ orderId: [row.id] });
       ElMessage.success("已设置为录取");
       getResumesList();
       break;
@@ -86,7 +86,7 @@ const handleAction = async (type, row) => {
         }
       );
       await rejectResumesJoB({
-        application_ids: [row.id],
+        orderId: [row.id],
         reject_reason: reject_reason.value,
       });
       getResumesList();
@@ -108,9 +108,30 @@ async function getResumesList() {
     };
     const res = await getResumesListAPI(params);
     if (res.code == 200) {
-      tableData.value = res.data.list;
+      // 转换后端数据格式为组件期望的格式
+      tableData.value = (res.data.list || []).map(item => ({
+        id: item.id,
+        status: item.status, // 保持后端原有状态
+        created_time: item.createTime,
+        im_id: item.customerId, // IM ID 使用客户ID
+        applicant: {
+          name: item.username,
+          phone: item.customerMobile,
+          gender: item.sex === 1 ? 'M' : 'F', // 1-男, 2-女
+          birthday: item.age, // 年龄
+          occupation: item.customerJob,
+          avatar: item.avatar // 头像
+        },
+        job: {
+          id: item.postId,
+          title: item.postName,
+          salary: null // 后端未返回薪资
+        },
+        reject_reason: item.reason
+      }));
     }
   } catch (error) {
+    console.error('获取简历列表失败:', error);
   } finally {
     loading.value = false;
   }

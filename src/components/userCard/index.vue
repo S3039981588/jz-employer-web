@@ -14,7 +14,7 @@
               <div class="name">{{ row.applicant.name }}</div>
               <div class="meta">
                 {{ row.applicant.gender === "F" ? "女" : "男" }} ·
-                {{ dayjs().diff(dayjs(row.applicant.birthday), "year") }}岁 ·
+                {{ row.applicant.birthday }}岁 ·
                 {{ row.applicant.occupation }}
                 <!-- {{ getStatus(row.status) }} -->
               </div>
@@ -54,10 +54,10 @@
           >
             联系方式
           </el-button> -->
-          <el-button class="custom-btn accept-btn" @click="handleAction('accept', row)" v-if="row.status === 'pending'">
+          <el-button class="custom-btn accept-btn" @click="handleAction('accept', row)" v-if="row.status === 'pending' || row.status === 'auditing'">
             合适
           </el-button>
-          <el-button class="custom-btn reject-btn" @click="handleAction('report', row)" v-if="row.status === 'pending'">
+          <el-button class="custom-btn reject-btn" @click="handleAction('report', row)" v-if="row.status === 'pending' || row.status === 'auditing'">
             不合适
           </el-button>
         </template>
