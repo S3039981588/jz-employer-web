@@ -3,17 +3,46 @@ import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import { ref, reactive, computed, onMounted } from "vue";
 import { Plus, Loading } from "@element-plus/icons-vue";
-import { submitPersonalVerificationAPI, uploadImageAPI } from "@/api/certification";
+import { updateInfoAPI } from "@/api/login";
+import { uploadImageAPI } from "@/api/upload";
+import { getSimpleListAPI } from "@/api/user";
 import { useAppStore } from "@/stores/appStore";
 
 const router = useRouter();
 const appStore = useAppStore();
 
+// 企业类型字典
+const employerTypeDict = ref([]);
+
 // 初始化
-onMounted(() => {
+onMounted(async () => {
+  // 获取企业类型字典
+  await loadEmployerTypeDict();
   // 回显数据（如果之前有个人认证被拒绝的数据）
   loadRejectedData();
 });
+
+// 获取企业类型字典
+const loadEmployerTypeDict = async () => {
+  try {
+    const result = await getSimpleListAPI({ type: "employer_type" });
+    if (result?.code === 200) {
+      employerTypeDict.value = result.data || [];
+      console.log("企业类型字典:", employerTypeDict.value);
+    }
+  } catch (error) {
+    console.error("获取企业类型字典失败:", error);
+  }
+};
+
+// 获取个人类型值（从字典中获取个人类型的value）
+const getEmployerTypeValue = () => {
+  // 从字典中查找包含"个人"的label对应的value
+  const employerTypeItem = employerTypeDict.value.find(item => 
+    item.label && item.label.includes("个人")
+  );
+  return employerTypeItem ? Number(employerTypeItem.value) : 1; // 默认返回1（根据字典表，1是个人）
+};
 
 // 当前步骤
 const currentStep = ref(0);
@@ -29,33 +58,32 @@ const uploading = ref({
 
 // 表单数据
 const formData = reactive({
-  // 步骤1：个人信息
-  name: "",
-  idCard: "",
-  nickname: "",
+  // 基本信息
+  name: "", // 姓名
+  realIdNoEnc: "", // 身份证号
   
-  // 步骤2：提交材料（存储URL）
-  idCardFrontUrl: "",
-  idCardBackUrl: "",
+  // 文件ID
+  idCardRFileId: "", // 身份证人像面文件ID
+  idCardFFileId: "", // 身份证国徽面文件ID
 });
 
 // 文件预览
 const idCardFrontPreview = ref("");
 const idCardBackPreview = ref("");
 
-// 步骤定义
+// 步骤定义（只有一步）
 const steps = [
   { title: "个人信息", icon: "1" },
-  { title: "提交材料", icon: "2" },
 ];
 
 // 获取拒绝信息
 const rejectionInfo = computed(() => {
-  const { verification_status, verification_type, reject_reason } = appStore.verificationStatus;
-  if (verification_status === "rejected" && verification_type === "personal") {
+  const certData = appStore.verificationStatus;
+  // authStatus === 3 表示已拒绝，并且是个人类型
+  if (certData && (certData.authStatus === 3 || certData.authStatus === "3") && certData.employerType === 1) {
     return {
       show: true,
-      reason: reject_reason || "您的认证未通过审核，请修改后重新提交"
+      reason: certData.authFailDesc || "您的认证未通过审核，请修改后重新提交"
     };
   }
   return { show: false, reason: "" };
@@ -63,24 +91,28 @@ const rejectionInfo = computed(() => {
 
 // 回显被拒绝的数据
 const loadRejectedData = () => {
-  const { verification_status, verification_type } = appStore.verificationStatus;
+  const certData = appStore.verificationStatus;
   
-  if (verification_status === "rejected" && verification_type === "personal") {
-    const certData = appStore.verificationStatus;
-    
+  // 如果有认证数据且是个人类型，进行回显
+  if (certData && certData.authStatus === 3 && certData.employerType === 1) {
     // 回显基本信息
     if (certData.name) formData.name = certData.name;
-    if (certData.id_number) formData.idCard = certData.id_number;
-    if (certData.nickname) formData.nickname = certData.nickname;
+    if (certData.realIdNoEnc) formData.realIdNoEnc = certData.realIdNoEnc;
     
-    // 回显图片
-    if (certData.id_front_url) {
-      formData.idCardFrontUrl = certData.id_front_url;
-      idCardFrontPreview.value = certData.id_front_url;
+    // 回显文件ID（后端返回的可能是URL或文件ID）
+    if (certData.idCardRFileId) {
+      formData.idCardRFileId = certData.idCardRFileId;
+      // 如果是URL格式，直接用作预览
+      if (certData.idCardRFileId.startsWith('http')) {
+        idCardFrontPreview.value = certData.idCardRFileId;
+      }
     }
-    if (certData.id_back_url) {
-      formData.idCardBackUrl = certData.id_back_url;
-      idCardBackPreview.value = certData.id_back_url;
+    if (certData.idCardFFileId) {
+      formData.idCardFFileId = certData.idCardFFileId;
+      // 如果是URL格式，直接用作预览
+      if (certData.idCardFFileId.startsWith('http')) {
+        idCardBackPreview.value = certData.idCardFFileId;
+      }
     }
   }
 };
@@ -125,13 +157,15 @@ const handleFileUpload = async (field, event) => {
     // 上传到服务器
     const result = await uploadImageAPI(file);
     
-    if (result.code === 200 && result.url) {
-      // 保存图片URL
+    if (result.code === 200) {
+      // 保存文件ID（如果返回的是fileId）或URL
+      const fileId = result.data?.fileId || result.fileId || result.url || result.data;
+      
       if (field === "idCardFront") {
-        formData.idCardFrontUrl = result.url;
+        formData.idCardRFileId = fileId;
         ElMessage.success('身份证正面上传成功');
       } else if (field === "idCardBack") {
-        formData.idCardBackUrl = result.url;
+        formData.idCardFFileId = fileId;
         ElMessage.success('身份证反面上传成功');
       }
     } else {
@@ -144,10 +178,10 @@ const handleFileUpload = async (field, event) => {
     // 清除预览
     if (field === "idCardFront") {
       idCardFrontPreview.value = '';
-      formData.idCardFrontUrl = '';
+      formData.idCardRFileId = '';
     } else if (field === "idCardBack") {
       idCardBackPreview.value = '';
-      formData.idCardBackUrl = '';
+      formData.idCardFFileId = '';
     }
   } finally {
     // 取消上传状态
@@ -182,29 +216,30 @@ const validateIdCard = (idCard) => {
   return reg.test(idCard);
 };
 
-// 下一步
+// 下一步（个人认证只有一步，直接提交）
 const nextStep = () => {
-  // 验证当前步骤
-  if (currentStep.value === 0) {
-    if (!formData.name || !formData.idCard || !formData.nickname) {
-      ElMessage.warning("请完整填写个人信息");
-      return;
-    }
-    
-    if (!validateIdCard(formData.idCard)) {
-      ElMessage.warning("身份证号格式不正确");
-      return;
-    }
-  }
-  
-  if (currentStep.value < steps.length - 1) {
-    currentStep.value++;
-  }
+  handleSubmit();
 };
 
 // 提交认证
 const handleSubmit = async () => {
-  if (!formData.idCardFrontUrl || !formData.idCardBackUrl) {
+  // 验证必填字段
+  if (!formData.name) {
+    ElMessage.warning("请输入姓名");
+    return;
+  }
+  
+  if (!formData.realIdNoEnc) {
+    ElMessage.warning("请输入身份证号");
+    return;
+  }
+  
+  if (!validateIdCard(formData.realIdNoEnc)) {
+    ElMessage.warning("身份证号格式不正确");
+    return;
+  }
+  
+  if (!formData.idCardRFileId || !formData.idCardFFileId) {
     ElMessage.warning("请上传身份证正反面照片");
     return;
   }
@@ -216,13 +251,15 @@ const handleSubmit = async () => {
     
     const submitData = {
       name: formData.name,
-      id_number: formData.idCard,
-      nickname: formData.nickname,
-      id_front_url: formData.idCardFrontUrl,
-      id_back_url: formData.idCardBackUrl,
+      employerType: getEmployerTypeValue(), // 从字典获取个人类型
+      realIdNoEnc: formData.realIdNoEnc,
+      idCardRFileId: formData.idCardRFileId,
+      idCardFFileId: formData.idCardFFileId,
     };
     
-    const result = await submitPersonalVerificationAPI(submitData);
+    console.log("提交数据:", submitData);
+    
+    const result = await updateInfoAPI(submitData);
     
     if (result.code === 200) {
       ElMessage.success(result.message || "提交成功，请等待审核");
@@ -278,32 +315,24 @@ const handleSubmit = async () => {
 
       <!-- 表单内容 -->
       <div class="content-box">
-        <!-- 步骤1：个人信息 -->
-        <div v-show="currentStep === 0" class="step-content">
+        <!-- 个人信息 -->
+        <div class="step-content">
           
           <div class="form-group">
-            <label class="form-label">姓名</label>
+            <label class="form-label">姓名 <span class="required">*</span></label>
             <input v-model="formData.name" type="text" class="form-input" placeholder="请输入姓名" />
           </div>
           
           <div class="form-group">
-            <label class="form-label">身份证号</label>
-            <input v-model="formData.idCard" type="text" class="form-input" placeholder="例：614541401354678953" />
+            <label class="form-label">身份证号 <span class="required">*</span></label>
+            <input v-model="formData.realIdNoEnc" type="text" class="form-input" placeholder="例：614541401354678953" />
           </div>
           
-          <div class="form-group">
-            <label class="form-label">账号昵称</label>
-            <input v-model="formData.nickname" type="text" class="form-input" placeholder="请输入账号昵称" />
-          </div>
-        </div>
-
-        <!-- 步骤2：提交材料 -->
-        <div v-show="currentStep === 1" class="step-content">
-          
+          <!-- 身份证上传 -->
           <div class="upload-section">
             <div class="upload-row">
               <div class="upload-item">
-                <div class="upload-label">个人身份证 <span class="tip">个人信息页</span></div>
+                <div class="upload-label">身份证人像面 <span class="required">*</span></div>
                 <div class="upload-box" @click="!uploading.idCardFront && triggerFileInput('idCardFrontInput')">
                   <img v-if="idCardFrontPreview" :src="idCardFrontPreview" class="preview-image" alt="身份证正面" />
                   <div v-else-if="uploading.idCardFront" class="upload-placeholder">
@@ -325,7 +354,7 @@ const handleSubmit = async () => {
               </div>
               
               <div class="upload-item">
-                <div class="upload-label">国徽面</div>
+                <div class="upload-label">身份证国徽面 <span class="required">*</span></div>
                 <div class="upload-box" @click="!uploading.idCardBack && triggerFileInput('idCardBackInput')">
                   <img v-if="idCardBackPreview" :src="idCardBackPreview" class="preview-image" alt="身份证反面" />
                   <div v-else-if="uploading.idCardBack" class="upload-placeholder">
@@ -351,11 +380,9 @@ const handleSubmit = async () => {
 
         <!-- 操作按钮 -->
         <div class="actions">
-          <button v-if="currentStep === 0" class="back-btn" @click="goBackToSelect">返回认证选择</button>
-          <button v-else class="prev-btn" @click="prevStep" :disabled="submitting">上一步</button>
-          <button v-if="currentStep < steps.length - 1" class="next-btn" @click="nextStep">下一步</button>
-          <button v-else class="submit-btn" @click="handleSubmit" :disabled="submitting">
-            {{ submitting ? '提交中...' : '完成' }}
+          <button class="back-btn" @click="goBackToSelect">返回认证选择</button>
+          <button class="submit-btn" @click="handleSubmit" :disabled="submitting">
+            {{ submitting ? '提交中...' : '提交认证' }}
           </button>
         </div>
       </div>
@@ -556,6 +583,11 @@ const handleSubmit = async () => {
   color: #333;
   margin-bottom: 8px;
   font-weight: 500;
+  
+  .required {
+    color: #f56c6c;
+    margin-left: 2px;
+  }
 }
 
 .form-input {

@@ -10,6 +10,11 @@ const router = createRouter({
       name: "Login",
       component: () => import("@/pages/login.vue"),
     },
+    {
+      path: "/register",
+      name: "Register",
+      component: () => import("@/pages/register.vue"),
+    },
     // 认证相关路由
     {
       path: "/certification/select",

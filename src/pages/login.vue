@@ -1,5 +1,6 @@
 <script setup>
 import { getVerificationCodeAPI, loginAPI, checkRegistrationStatusAPI } from "@/api/login";
+import { getSimpleListAPI } from "@/api/user";
 import { useCountdown } from "@vueuse/core";
 import { ElMessage } from "element-plus";
 import { ref, reactive, onUnmounted, nextTick } from "vue";
@@ -160,6 +161,11 @@ const handleCaptchaSuccess = async (params) => {
 };
 
 
+// 审核状态字典数据
+const auditStatusDict = ref([]);
+// 企业类型字典数据
+const employerTypeDict = ref([]);
+
 // 执行登录
 const doLogin = async () => {
   try {
@@ -171,15 +177,34 @@ const doLogin = async () => {
     );
 
     if (res?.code == 200) {
-      ElMessage.success("登录成功");
-      // TODO: 未来启用注册功能后，恢复认证状态检查
-      // const certStatus = await checkRegistrationStatus();
-      // if (certStatus) {
-      //   handleCertificationStatus(certStatus);
-      // } else {
-      //   router.push("/home");
-      // }
-      router.push("/home");
+      const appStore = useAppStore();
+
+      // 并发获取字典数据
+      try {
+        const [auditStatusResult, employerTypeResult] = await Promise.all([
+          getSimpleListAPI({ type: "audit_status" }),
+          getSimpleListAPI({ type: "employer_type" })
+        ]);
+        
+        if (auditStatusResult?.code === 200) {
+          console.log("审核状态字典:", auditStatusResult.data);
+          auditStatusDict.value = auditStatusResult.data || [];
+        }
+        
+        if (employerTypeResult?.code === 200) {
+          console.log("企业类型字典:", employerTypeResult.data);
+          employerTypeDict.value = employerTypeResult.data || [];
+        }
+      } catch (dictError) {
+        console.error("获取字典数据失败:", dictError);
+      }
+
+      const certStatus = await checkRegistrationStatus();
+      if (certStatus) {
+        handleCertificationStatus(certStatus);
+      } else {
+        router.push("/home");
+      }
     } else {
       // 登录失败，重置验证状态
       isCaptchaVerified.value = false;
@@ -239,70 +264,121 @@ const checkRegistrationStatus = async () => {
   }
 };
 
+// 根据字典值获取审核状态信息
+const getAuditStatusInfo = (statusValue) => {
+  if (!auditStatusDict.value || auditStatusDict.value.length === 0) {
+    return null;
+  }
+  return auditStatusDict.value.find(item => item.value === String(statusValue));
+};
+
+// 根据字典值获取企业类型信息
+const getEmployerTypeInfo = (typeValue) => {
+  if (!employerTypeDict.value || employerTypeDict.value.length === 0) {
+    return null;
+  }
+  return employerTypeDict.value.find(item => item.value === String(typeValue));
+};
+
 // 处理认证状态
 const handleCertificationStatus = (certData) => {
   const appStore = useAppStore();
-  const { is_verified, verification_status, verification_type, reject_reason, company_name, name } = certData;
+  
+  // 解构后端返回的数据（使用新的字段名）
+  const { 
+    name,
+    employerType,
+    authStatus,
+    authFailDesc,
+    realIdNoEnc,
+    idCardRFileId,
+    idCardFFileId,
+    incorporationType,
+    businessStatus,
+    legalRepresentative,
+    businessScope,
+    registeredAssets,
+    incorporationDate,
+    companyAddr,
+    businessLicenseFileId,
+    adminName,
+    adminMobileEnc,
+    adminIdCardNoEnc,
+    adminIdCardRFileId,
+    adminIdCardFFileId
+  } = certData;
 
   // 保存认证状态到 store
   appStore.updateVerificationStatus(certData);
 
-  switch (verification_status) {
-    case "approved":
-      // 已通过认证，跳转首页
-      if (verification_type === "company") {
-        ElMessage.success(`欢迎回来，${company_name || "企业用户"}`);
-      } else if (verification_type === "personal") {
-        ElMessage.success(`欢迎回来，${name || "个人用户"}`);
-      } else {
-        ElMessage.success("登录成功");
-      }
-      router.push("/home");
-      break;
+  // 获取审核状态和企业类型信息
+  const statusInfo = getAuditStatusInfo(authStatus);
+  const employerTypeInfo = getEmployerTypeInfo(employerType);
+  
+  console.log("认证数据:", {
+    name,
+    employerType,
+    employerTypeLabel: employerTypeInfo?.label,
+    authStatus,
+    authStatusLabel: statusInfo?.label,
+    authFailDesc
+  });
 
-    case "pending":
-      // 审核中
-      if (verification_type === "company") {
-        ElMessage.warning("您的企业认证正在审核中，请耐心等待");
-      } else if (verification_type === "personal") {
-        ElMessage.warning("您的个人认证正在审核中，请耐心等待");
-      } else {
-        ElMessage.warning("您的认证正在审核中，请耐心等待");
-      }
-      // 可以跳转到审核状态页面或首页
-      router.push("/certification/pending");
-      break;
+  // 判断是企业还是个人（根据字典表的label）
+  const isCompany = employerTypeInfo?.label?.includes("企业");
+  const isPersonal = employerTypeInfo?.label?.includes("个人");
 
-    case "rejected":
-      // 认证被拒绝，根据认证类型跳转到对应页面
-      if (reject_reason) {
-        ElMessage.error(`认证未通过：${reject_reason}`);
-      } else {
-        ElMessage.error("认证未通过，请重新提交认证信息");
-      }
+  // 根据 authStatus 的值进行判断（0-未审核, 1-审核中, 2-已通过, 3-已拒绝）
+  if (authStatus === 2 || authStatus === "2") {
+    // 已通过认证，跳转首页
+    const typeLabel = employerTypeInfo?.label || "用户";
+    ElMessage.success(`欢迎回来，${name || typeLabel}`);
+    router.push("/home");
+  } else if (authStatus === 1 || authStatus === "1") {
+    // 审核中
+    const statusLabel = statusInfo?.label || "审核中";
+    const typeLabel = employerTypeInfo?.label || "";
+    ElMessage.warning(`您的${typeLabel}认证${statusLabel}，请耐心等待`);
+    // 跳转到审核状态页面
+    router.push("/certification/pending");
+  } else if (authStatus === 3 || authStatus === "3") {
+    // 认证被拒绝
+    if (authFailDesc) {
+      ElMessage.error(`认证未通过：${authFailDesc}`);
+    } else {
+      ElMessage.error("认证未通过，请重新提交认证信息");
+    }
 
-      // 根据认证类型跳转到对应的认证页面
-      if (verification_type === "company") {
-        router.push("/certification/company");
-      } else if (verification_type === "personal") {
-        router.push("/certification/personal");
-      } else {
-        router.push("/certification/select");
-      }
-      break;
-
-    case "none":
-    case "unknown":
-    default:
-      // 未认证或未知状态，跳转到认证选择页面
-      if (!is_verified) {
-        ElMessage.info("请先完成认证");
-        router.push("/certification/select");
-      } else {
-        // 已认证但状态未知，默认进入首页
-        router.push("/home");
-      }
-      break;
+    // 根据企业类型跳转到对应的认证页面
+    if (isCompany) {
+      // 企业用户
+      router.push("/certification/company");
+    } else if (isPersonal) {
+      // 个人用户
+      router.push("/certification/personal");
+    } else {
+      router.push("/certification/select");
+    }
+  } else if (authStatus === 0 || authStatus === "0") {
+    // 未审核，需要填写认证信息
+    const typeLabel = employerTypeInfo?.label || "";
+    ElMessage.info(`请完善您的${typeLabel}认证信息`);
+    
+    // 根据企业类型跳转到对应的认证填写页面
+    if (isCompany) {
+      // 企业用户 - 跳转到企业认证页面
+      router.push("/certification/company");
+    } else if (isPersonal) {
+      // 个人用户 - 跳转到个人认证页面
+      router.push("/certification/personal");
+    } else {
+      // 未知类型 - 跳转到认证类型选择页面
+      router.push("/certification/select");
+    }
+  } else {
+    // 未知状态，跳转到认证选择页面
+    ElMessage.info("请先完成认证");
+    router.push("/certification/select");
   }
 };
 
@@ -393,6 +469,9 @@ const handleContactUs = () => {
               </div>
             </el-form>
             <button class="submit-btn" @click="handleLogin">登录</button>
+            <div class="register-link">
+              还没有账号？<router-link to="/register">立即注册</router-link>
+            </div>
           </div>
         </div>
       </div>
@@ -711,6 +790,23 @@ const handleContactUs = () => {
     padding-top: 3px;
     font-size: 12px;
     text-align: left;
+  }
+
+  .register-link {
+    text-align: center;
+    margin-top: 16px;
+    font-size: 14px;
+    color: var(--text-regular);
+
+    a {
+      color: var(--primary-color);
+      text-decoration: none;
+      margin-left: 5px;
+
+      &:hover {
+        text-decoration: underline;
+      }
+    }
   }
 }
 

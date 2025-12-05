@@ -3,17 +3,46 @@ import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import { ref, reactive, computed, onMounted } from "vue";
 import { Plus, Loading } from "@element-plus/icons-vue";
-import { submitCompanyVerificationAPI, uploadImageAPI } from "@/api/certification";
+import { updateInfoAPI } from "@/api/login";
+import { uploadImageAPI } from "@/api/upload";
+import { getSimpleListAPI } from "@/api/user";
 import { useAppStore } from "@/stores/appStore";
 
 const router = useRouter();
 const appStore = useAppStore();
 
+// 企业类型字典
+const employerTypeDict = ref([]);
+
 // 初始化
-onMounted(() => {
+onMounted(async () => {
+  // 获取企业类型字典
+  await loadEmployerTypeDict();
   // 回显数据（如果之前有企业认证被拒绝的数据）
   loadRejectedData();
 });
+
+// 获取企业类型字典
+const loadEmployerTypeDict = async () => {
+  try {
+    const result = await getSimpleListAPI({ type: "employer_type" });
+    if (result?.code === 200) {
+      employerTypeDict.value = result.data || [];
+      console.log("企业类型字典:", employerTypeDict.value);
+    }
+  } catch (error) {
+    console.error("获取企业类型字典失败:", error);
+  }
+};
+
+// 获取企业类型值（从字典中获取企业类型的value）
+const getEmployerTypeValue = () => {
+  // 从字典中查找包含"企业"的label对应的value
+  const employerTypeItem = employerTypeDict.value.find(item => 
+    item.label && item.label.includes("企业")
+  );
+  return employerTypeItem ? Number(employerTypeItem.value) : 2; // 默认返回2（根据字典表，2是企业）
+};
 
 // 当前步骤
 const currentStep = ref(0);
@@ -24,50 +53,55 @@ const submitting = ref(false);
 // 上传中状态
 const uploading = ref({
   businessLicense: false,
-  idCardFront: false,
-  idCardBack: false,
+  adminIdCardFront: false,
+  adminIdCardBack: false,
 });
 
 // 表单数据
 const formData = reactive({
-  // 步骤1：企业信息
-  companyName: "",
-  creditCode: "",
-  businessScope: "",
-  establishDate: "",
-  companyAddress: "",
-
-  // 步骤2：提交材料（存储URL）
-  businessLicenseUrl: "",
-  idCardFrontUrl: "",
-  idCardBackUrl: "",
-
-  // 步骤3：资料填写
-  adminName: "",
-  adminIdCard: "",
-  adminPhone: "",
-  nickname: "",
+  // 基本信息
+  name: "", // 企业名称
+  realIdNoEnc: "", // 证件号（社会统一信用代码）
+  
+  // 企业信息
+  incorporationType: "", // 企业类型
+  businessStatus: "", // 经营状态
+  legalRepresentative: "", // 法人
+  businessScope: "", // 经营范围
+  registeredAssets: "", // 注册资本
+  incorporationDate: "", // 成立日期
+  companyAddr: "", // 企业地址
+  
+  // 文件ID
+  businessLicenseFileId: "", // 营业执照文件ID
+  
+  // 管理员信息
+  adminName: "", // 管理员姓名
+  adminMobileEnc: "", // 管理员手机号
+  adminIdCardNoEnc: "", // 管理员身份证号
+  adminIdCardRFileId: "", // 管理员人像面文件ID
+  adminIdCardFFileId: "", // 管理员国徽面文件ID
 });
 
 // 文件预览
 const businessLicensePreview = ref("");
-const idCardFrontPreview = ref("");
-const idCardBackPreview = ref("");
+const adminIdCardFrontPreview = ref("");
+const adminIdCardBackPreview = ref("");
 
 // 步骤定义
 const steps = [
   { title: "企业信息", icon: "1" },
-  { title: "提交材料", icon: "2" },
-  { title: "资料填写", icon: "3" },
+  { title: "管理员信息", icon: "2" },
 ];
 
 // 获取拒绝信息
 const rejectionInfo = computed(() => {
-  const { verification_status, verification_type, reject_reason } = appStore.verificationStatus;
-  if (verification_status === "rejected" && verification_type === "company") {
+  const certData = appStore.verificationStatus;
+  // authStatus === 3 表示已拒绝
+  if (certData && (certData.authStatus === 3 || certData.authStatus === "3")) {
     return {
       show: true,
-      reason: reject_reason || "您的认证未通过审核，请修改后重新提交"
+      reason: certData.authFailDesc || "您的认证未通过审核，请修改后重新提交"
     };
   }
   return { show: false, reason: "" };
@@ -75,36 +109,54 @@ const rejectionInfo = computed(() => {
 
 // 回显被拒绝的数据
 const loadRejectedData = () => {
-  const { verification_status, verification_type } = appStore.verificationStatus;
+  const certData = appStore.verificationStatus;
   
-  if (verification_status === "rejected" && verification_type === "company") {
-    const certData = appStore.verificationStatus;
-    
+  // 如果有认证数据，进行回显
+  if (certData && certData.authStatus === 3) {
     // 回显企业信息
-    if (certData.company_name) formData.companyName = certData.company_name;
-    if (certData.company_code) formData.creditCode = certData.company_code;
-    if (certData.business_scope) formData.businessScope = certData.business_scope;
-    if (certData.business_term) formData.establishDate = certData.business_term;
-    if (certData.company_address) formData.companyAddress = certData.company_address;
-    
+    if (certData.name) formData.name = certData.name;
+    if (certData.realIdNoEnc) formData.realIdNoEnc = certData.realIdNoEnc;
+    if (certData.incorporationType) formData.incorporationType = certData.incorporationType;
+    if (certData.businessStatus) formData.businessStatus = certData.businessStatus;
+    if (certData.legalRepresentative) formData.legalRepresentative = certData.legalRepresentative;
+    if (certData.businessScope) formData.businessScope = certData.businessScope;
+    if (certData.registeredAssets) formData.registeredAssets = certData.registeredAssets;
+    if (certData.incorporationDate) formData.incorporationDate = certData.incorporationDate;
+    if (certData.companyAddr) formData.companyAddr = certData.companyAddr;
+
     // 回显管理员信息
-    if (certData.admin_name) formData.adminName = certData.admin_name;
-    if (certData.admin_id_number) formData.adminIdCard = certData.admin_id_number;
-    if (certData.admin_phone) formData.adminPhone = certData.admin_phone;
-    if (certData.nickname) formData.nickname = certData.nickname;
-    
-    // 回显图片
-    if (certData.business_license_url) {
-      formData.businessLicenseUrl = certData.business_license_url;
-      businessLicensePreview.value = certData.business_license_url;
+    if (certData.adminName) formData.adminName = certData.adminName;
+    if (certData.adminMobileEnc) formData.adminMobileEnc = certData.adminMobileEnc;
+    if (certData.adminIdCardNoEnc) formData.adminIdCardNoEnc = certData.adminIdCardNoEnc;
+
+    // 回显文件ID（后端返回的可能是URL或文件ID）
+    if (certData.businessLicenseFileId) {
+      formData.businessLicenseFileId = certData.businessLicenseFileId;
+      // 如果是URL格式，直接用作预览
+      if (certData.businessLicenseFileId.startsWith('http')) {
+        businessLicensePreview.value = certData.businessLicenseFileId;
+      } else if (certData.businessLicenseUrl) {
+        // 否则使用单独的预览URL字段
+        businessLicensePreview.value = certData.businessLicenseUrl;
+      }
     }
-    if (certData.admin_id_front_url) {
-      formData.idCardFrontUrl = certData.admin_id_front_url;
-      idCardFrontPreview.value = certData.admin_id_front_url;
+    if (certData.adminIdCardRFileId) {
+      formData.adminIdCardRFileId = certData.adminIdCardRFileId;
+      // 如果是URL格式，直接用作预览
+      if (certData.adminIdCardRFileId.startsWith('http')) {
+        adminIdCardFrontPreview.value = certData.adminIdCardRFileId;
+      } else if (certData.adminIdCardRUrl) {
+        adminIdCardFrontPreview.value = certData.adminIdCardRUrl;
+      }
     }
-    if (certData.admin_id_back_url) {
-      formData.idCardBackUrl = certData.admin_id_back_url;
-      idCardBackPreview.value = certData.admin_id_back_url;
+    if (certData.adminIdCardFFileId) {
+      formData.adminIdCardFFileId = certData.adminIdCardFFileId;
+      // 如果是URL格式，直接用作预览
+      if (certData.adminIdCardFFileId.startsWith('http')) {
+        adminIdCardBackPreview.value = certData.adminIdCardFFileId;
+      } else if (certData.adminIdCardFUrl) {
+        adminIdCardBackPreview.value = certData.adminIdCardFUrl;
+      }
     }
   }
 };
@@ -131,10 +183,10 @@ const handleFileUpload = async (field, event) => {
     // 设置上传状态
     if (field === "businessLicense") {
       uploading.value.businessLicense = true;
-    } else if (field === "idCardFront") {
-      uploading.value.idCardFront = true;
-    } else if (field === "idCardBack") {
-      uploading.value.idCardBack = true;
+    } else if (field === "adminIdCardFront") {
+      uploading.value.adminIdCardFront = true;
+    } else if (field === "adminIdCardBack") {
+      uploading.value.adminIdCardBack = true;
     }
 
     // 显示预览
@@ -142,10 +194,10 @@ const handleFileUpload = async (field, event) => {
     reader.onload = (e) => {
       if (field === "businessLicense") {
         businessLicensePreview.value = e.target.result;
-      } else if (field === "idCardFront") {
-        idCardFrontPreview.value = e.target.result;
-      } else if (field === "idCardBack") {
-        idCardBackPreview.value = e.target.result;
+      } else if (field === "adminIdCardFront") {
+        adminIdCardFrontPreview.value = e.target.result;
+      } else if (field === "adminIdCardBack") {
+        adminIdCardBackPreview.value = e.target.result;
       }
     };
     reader.readAsDataURL(file);
@@ -163,17 +215,19 @@ const handleFileUpload = async (field, event) => {
     // 上传到服务器
     const result = await uploadImageAPI(file);
 
-    if (result.code === 200 && result.url) {
-      // 保存图片URL
+    if (result.code === 200) {
+      // 保存文件ID（如果返回的是fileId）或URL
+      const fileId = result.data?.fileId || result.fileId || result.url || result.data;
+      
       if (field === "businessLicense") {
-        formData.businessLicenseUrl = result.url;
+        formData.businessLicenseFileId = fileId;
         ElMessage.success('营业执照上传成功');
-      } else if (field === "idCardFront") {
-        formData.idCardFrontUrl = result.url;
-        ElMessage.success('身份证正面上传成功');
-      } else if (field === "idCardBack") {
-        formData.idCardBackUrl = result.url;
-        ElMessage.success('身份证反面上传成功');
+      } else if (field === "adminIdCardFront") {
+        formData.adminIdCardRFileId = fileId; // 管理员身份证人像面
+        ElMessage.success('管理员身份证正面上传成功');
+      } else if (field === "adminIdCardBack") {
+        formData.adminIdCardFFileId = fileId; // 管理员身份证国徽面
+        ElMessage.success('管理员身份证反面上传成功');
       }
     } else {
       throw new Error(result.message || '上传失败');
@@ -185,22 +239,22 @@ const handleFileUpload = async (field, event) => {
     // 清除预览
     if (field === "businessLicense") {
       businessLicensePreview.value = '';
-      formData.businessLicenseUrl = '';
-    } else if (field === "idCardFront") {
-      idCardFrontPreview.value = '';
-      formData.idCardFrontUrl = '';
-    } else if (field === "idCardBack") {
-      idCardBackPreview.value = '';
-      formData.idCardBackUrl = '';
+      formData.businessLicenseFileId = '';
+    } else if (field === "adminIdCardFront") {
+      adminIdCardFrontPreview.value = '';
+      formData.adminIdCardRFileId = '';
+    } else if (field === "adminIdCardBack") {
+      adminIdCardBackPreview.value = '';
+      formData.adminIdCardFFileId = '';
     }
   } finally {
     // 取消上传状态
     if (field === "businessLicense") {
       uploading.value.businessLicense = false;
-    } else if (field === "idCardFront") {
-      uploading.value.idCardFront = false;
-    } else if (field === "idCardBack") {
-      uploading.value.idCardBack = false;
+    } else if (field === "adminIdCardFront") {
+      uploading.value.adminIdCardFront = false;
+    } else if (field === "adminIdCardBack") {
+      uploading.value.adminIdCardBack = false;
     }
   }
 };
@@ -244,19 +298,18 @@ const validatePhone = (phone) => {
 const nextStep = () => {
   // 验证当前步骤
   if (currentStep.value === 0) {
-    // 只验证必填项：企业名称和社会信用代码
-    if (!formData.companyName || !formData.creditCode) {
-      ElMessage.warning("请填写企业名称和社会信用代码");
+    // 验证必填项：企业名称、社会统一信用代码、营业执照
+    if (!formData.name || !formData.realIdNoEnc) {
+      ElMessage.warning("请填写企业名称和社会统一信用代码");
       return;
     }
 
-    if (!validateCreditCode(formData.creditCode)) {
-      ElMessage.warning("社会信用代码格式不正确");
+    if (!validateCreditCode(formData.realIdNoEnc)) {
+      ElMessage.warning("社会统一信用代码格式不正确");
       return;
     }
-  } else if (currentStep.value === 1) {
-    // 只验证必填项：营业执照
-    if (!formData.businessLicenseUrl) {
+
+    if (!formData.businessLicenseFileId) {
       ElMessage.warning("请上传营业执照");
       return;
     }
@@ -269,20 +322,14 @@ const nextStep = () => {
 
 // 提交认证
 const handleSubmit = async () => {
-  // 只验证必填项：账号昵称
-  if (!formData.nickname) {
-    ElMessage.warning("请填写账号昵称");
-    return;
-  }
-
   // 如果填写了身份证号，验证格式
-  if (formData.adminIdCard && !validateIdCard(formData.adminIdCard)) {
+  if (formData.adminIdCardNoEnc && !validateIdCard(formData.adminIdCardNoEnc)) {
     ElMessage.warning("管理员身份证号格式不正确");
     return;
   }
 
   // 如果填写了手机号，验证格式
-  if (formData.adminPhone && !validatePhone(formData.adminPhone)) {
+  if (formData.adminMobileEnc && !validatePhone(formData.adminMobileEnc)) {
     ElMessage.warning("管理员手机号格式不正确");
     return;
   }
@@ -292,22 +339,34 @@ const handleSubmit = async () => {
   try {
     submitting.value = true;
 
+    // 验证必填字段
+    if (!formData.name) {
+      ElMessage.warning("企业名称不能为空");
+      return;
+    }
+
     const submitData = {
-      company_name: formData.companyName,
-      company_code: formData.creditCode,
-      company_address: formData.companyAddress,
-      business_scope: formData.businessScope,
-      business_term: formData.establishDate,
-      admin_name: formData.adminName,
-      admin_id_number: formData.adminIdCard,
-      admin_phone: formData.adminPhone,
-      nickname: formData.nickname,
-      business_license_url: formData.businessLicenseUrl,
-      admin_id_front_url: formData.idCardFrontUrl,
-      admin_id_back_url: formData.idCardBackUrl,
+      name: formData.name,
+      employerType: getEmployerTypeValue(), // 从字典获取企业类型
+      realIdNoEnc: formData.realIdNoEnc,
+      incorporationType: formData.incorporationType,
+      businessStatus: formData.businessStatus,
+      legalRepresentative: formData.legalRepresentative,
+      businessScope: formData.businessScope,
+      registeredAssets: formData.registeredAssets,
+      incorporationDate: formData.incorporationDate,
+      companyAddr: formData.companyAddr,
+      businessLicenseFileId: formData.businessLicenseFileId,
+      adminName: formData.adminName,
+      adminMobileEnc: formData.adminMobileEnc,
+      adminIdCardNoEnc: formData.adminIdCardNoEnc,
+      adminIdCardRFileId: formData.adminIdCardRFileId,
+      adminIdCardFFileId: formData.adminIdCardFFileId,
     };
 
-    const result = await submitCompanyVerificationAPI(submitData);
+    console.log("提交数据:", submitData);
+
+    const result = await updateInfoAPI(submitData);
 
     if (result.code === 200) {
       ElMessage.success(result.message || "提交成功，请等待审核");
@@ -348,7 +407,8 @@ const handleSubmit = async () => {
       <div v-if="rejectionInfo.show" class="rejection-notice">
         <div class="rejection-icon">
           <svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg" width="20" height="20">
-            <path fill="currentColor" d="M512 64a448 448 0 1 1 0 896 448 448 0 0 1 0-896zm0 832a384 384 0 1 0 0-768 384 384 0 0 0 0 768zm48-176a48 48 0 1 1-96 0 48 48 0 0 1 96 0zm-48-464a32 32 0 0 1 32 32v288a32 32 0 0 1-64 0V288a32 32 0 0 1 32-32z"/>
+            <path fill="currentColor"
+              d="M512 64a448 448 0 1 1 0 896 448 448 0 0 1 0-896zm0 832a384 384 0 1 0 0-768 384 384 0 0 0 0 768zm48-176a48 48 0 1 1-96 0 48 48 0 0 1 96 0zm-48-464a32 32 0 0 1 32 32v288a32 32 0 0 1-64 0V288a32 32 0 0 1 32-32z" />
           </svg>
         </div>
         <div class="rejection-content">
@@ -363,35 +423,55 @@ const handleSubmit = async () => {
         <div v-show="currentStep === 0" class="step-content">
           <div class="form-group">
             <label class="form-label">企业名称 <span class="required">*</span></label>
-            <input v-model="formData.companyName" type="text" class="form-input" placeholder="请输入企业名称" />
+            <input v-model="formData.name" type="text" class="form-input" placeholder="请输入企业名称" />
           </div>
 
           <div class="form-group">
-            <label class="form-label">社会信用代码 <span class="required">*</span></label>
-            <input v-model="formData.creditCode" type="text" class="form-input" placeholder="例：91454546325467853" />
+            <label class="form-label">社会统一信用代码 <span class="required">*</span></label>
+            <input v-model="formData.realIdNoEnc" type="text" class="form-input" placeholder="例：91454546325467853" />
           </div>
 
           <div class="form-group">
-            <label class="form-label">企业注册地址</label>
-            <input v-model="formData.companyAddress" type="text" class="form-input" placeholder="请输入企业注册地址" />
+            <label class="form-label">企业类型</label>
+            <input v-model="formData.incorporationType" type="text" class="form-input" placeholder="请输入企业类型" />
           </div>
+
+          <div class="form-group">
+            <label class="form-label">经营状态</label>
+            <input v-model="formData.businessStatus" type="text" class="form-input" placeholder="请输入经营状态" />
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">法人</label>
+            <input v-model="formData.legalRepresentative" type="text" class="form-input" placeholder="请输入法人姓名" />
+          </div>
+
           <div class="form-group">
             <label class="form-label">经营范围</label>
             <input v-model="formData.businessScope" type="text" class="form-input" placeholder="请输入经营范围" />
           </div>
 
           <div class="form-group">
+            <label class="form-label">注册资本</label>
+            <input v-model="formData.registeredAssets" type="text" class="form-input" placeholder="请输入注册资本" />
+          </div>
+
+          <div class="form-group">
             <label class="form-label">成立日期</label>
-            <el-date-picker v-model="formData.establishDate" type="date" placeholder="请选择成立日期" format="YYYY-MM-DD"
+            <el-date-picker v-model="formData.incorporationDate" type="date" placeholder="请选择成立日期" format="YYYY-MM-DD"
               value-format="YYYY-MM-DD" style="width: 100%" />
           </div>
-        </div>
 
-        <!-- 步骤2：提交材料 -->
-        <div v-show="currentStep === 1" class="step-content">
+          <div class="form-group">
+            <label class="form-label">企业地址</label>
+            <input v-model="formData.companyAddr" type="text" class="form-input" placeholder="请输入企业地址" />
+          </div>
+
+          <!-- 营业执照上传 -->
           <div class="upload-section">
             <div class="upload-item">
-              <div class="upload-label">营业执照 <span class="required">*</span> <span class="tip">请上传彩色原件扫描件或数码照</span></div>
+              <div class="upload-label">营业执照 <span class="required">*</span> <span class="tip">请上传彩色原件扫描件或数码照</span>
+              </div>
               <div class="upload-box" @click="!uploading.businessLicense && triggerFileInput('businessLicenseInput')">
                 <img v-if="businessLicensePreview" :src="businessLicensePreview" class="preview-image" alt="营业执照" />
                 <div v-else-if="uploading.businessLicense" class="upload-placeholder">
@@ -410,75 +490,72 @@ const handleSubmit = async () => {
               <input id="businessLicenseInput" type="file" accept="image/*" style="display: none"
                 @change="handleFileUpload('businessLicense', $event)" />
             </div>
-
-            <div class="upload-row">
-              <div class="upload-item-small">
-                <div class="upload-label">管理员身份证 <span class="tip">个人信息页</span></div>
-                <div class="upload-box-small" @click="!uploading.idCardFront && triggerFileInput('idCardFrontInput')">
-                  <img v-if="idCardFrontPreview" :src="idCardFrontPreview" class="preview-image" alt="身份证正面" />
-                  <div v-else-if="uploading.idCardFront" class="upload-placeholder">
-                    <el-icon class="is-loading" :size="24">
-                      <Loading />
-                    </el-icon>
-                    <div class="upload-text-small">上传中...</div>
-                  </div>
-                  <div v-else class="upload-placeholder">
-                    <el-icon :size="24">
-                      <Plus />
-                    </el-icon>
-                    <div class="upload-text-small">点击上传</div>
-                  </div>
-                </div>
-                <input id="idCardFrontInput" type="file" accept="image/*" style="display: none"
-                  @change="handleFileUpload('idCardFront', $event)" />
-              </div>
-
-              <div class="upload-item-small">
-                <div class="upload-label">国徽面</div>
-                <div class="upload-box-small" @click="!uploading.idCardBack && triggerFileInput('idCardBackInput')">
-                  <img v-if="idCardBackPreview" :src="idCardBackPreview" class="preview-image" alt="身份证反面" />
-                  <div v-else-if="uploading.idCardBack" class="upload-placeholder">
-                    <el-icon class="is-loading" :size="24">
-                      <Loading />
-                    </el-icon>
-                    <div class="upload-text-small">上传中...</div>
-                  </div>
-                  <div v-else class="upload-placeholder">
-                    <el-icon :size="24">
-                      <Plus />
-                    </el-icon>
-                    <div class="upload-text-small">点击上传</div>
-                  </div>
-                </div>
-                <input id="idCardBackInput" type="file" accept="image/*" style="display: none"
-                  @change="handleFileUpload('idCardBack', $event)" />
-              </div>
-            </div>
           </div>
         </div>
 
-        <!-- 步骤3：资料填写 -->
-        <div v-show="currentStep === 2" class="step-content">
+        <!-- 步骤2：管理员信息 -->
+        <div v-show="currentStep === 1" class="step-content">
           <div class="info-title">管理员信息</div>
 
           <div class="form-group">
-            <label class="form-label">姓名</label>
-            <input v-model="formData.adminName" type="text" class="form-input" placeholder="请输入姓名" />
+            <label class="form-label">管理员姓名</label>
+            <input v-model="formData.adminName" type="text" class="form-input" placeholder="请输入管理员姓名" />
           </div>
 
           <div class="form-group">
-            <label class="form-label">身份证</label>
-            <input v-model="formData.adminIdCard" type="text" class="form-input" placeholder="请输入身份证号" />
+            <label class="form-label">管理员手机号</label>
+            <input v-model="formData.adminMobileEnc" type="text" class="form-input" placeholder="请输入管理员手机号" />
           </div>
 
           <div class="form-group">
-            <label class="form-label">手机号</label>
-            <input v-model="formData.adminPhone" type="text" class="form-input" placeholder="请输入手机号" />
+            <label class="form-label">管理员身份证号</label>
+            <input v-model="formData.adminIdCardNoEnc" type="text" class="form-input" placeholder="请输入管理员身份证号" />
           </div>
 
-          <div class="form-group">
-            <label class="form-label">账号昵称 <span class="required">*</span></label>
-            <input v-model="formData.nickname" type="text" class="form-input" placeholder="请输入账号昵称" />
+          <div class="upload-section">
+            <div class="upload-row">
+              <div class="upload-item-small">
+                <div class="upload-label">管理员身份证人像面</div>
+                <div class="upload-box-small" @click="!uploading.adminIdCardFront && triggerFileInput('adminIdCardFrontInput')">
+                  <img v-if="adminIdCardFrontPreview" :src="adminIdCardFrontPreview" class="preview-image" alt="管理员身份证人像面" />
+                  <div v-else-if="uploading.adminIdCardFront" class="upload-placeholder">
+                    <el-icon class="is-loading" :size="24">
+                      <Loading />
+                    </el-icon>
+                    <div class="upload-text-small">上传中...</div>
+                  </div>
+                  <div v-else class="upload-placeholder">
+                    <el-icon :size="24">
+                      <Plus />
+                    </el-icon>
+                    <div class="upload-text-small">点击上传</div>
+                  </div>
+                </div>
+                <input id="adminIdCardFrontInput" type="file" accept="image/*" style="display: none"
+                  @change="handleFileUpload('adminIdCardFront', $event)" />
+              </div>
+
+              <div class="upload-item-small">
+                <div class="upload-label">管理员身份证国徽面</div>
+                <div class="upload-box-small" @click="!uploading.adminIdCardBack && triggerFileInput('adminIdCardBackInput')">
+                  <img v-if="adminIdCardBackPreview" :src="adminIdCardBackPreview" class="preview-image" alt="管理员身份证国徽面" />
+                  <div v-else-if="uploading.adminIdCardBack" class="upload-placeholder">
+                    <el-icon class="is-loading" :size="24">
+                      <Loading />
+                    </el-icon>
+                    <div class="upload-text-small">上传中...</div>
+                  </div>
+                  <div v-else class="upload-placeholder">
+                    <el-icon :size="24">
+                      <Plus />
+                    </el-icon>
+                    <div class="upload-text-small">点击上传</div>
+                  </div>
+                </div>
+                <input id="adminIdCardBackInput" type="file" accept="image/*" style="display: none"
+                  @change="handleFileUpload('adminIdCardBack', $event)" />
+              </div>
+            </div>
           </div>
         </div>
 
@@ -547,7 +624,7 @@ const handleSubmit = async () => {
   width: 20px;
   height: 20px;
   margin-top: 1px;
-  
+
   svg {
     width: 20px;
     height: 20px;

@@ -57,3 +57,23 @@ export async function initUserInfo() {
 export function checkRegistrationStatusAPI() {
   return request.Get("/get-auth-status");
 }
+
+// 发送短信验证码-注册
+export function sendSafeSmsCodeAPI(data) {
+  return request.Post("/send/safe-sms-code", data);
+}
+
+// 注册
+export function registerAPI(data) {
+  return request.Post("/register-code", data);
+}
+
+// 获取注册状态
+export function getAuthStatusAPI() {
+  return request.Get("/get-auth-status");
+}
+
+// 注册后认证信息
+export function updateInfoAPI(data) {
+  return request.Post("/update-info", data);
+}

@@ -28,21 +28,21 @@ export async function getLoginSig() {
 }
 
 export async function getPhrases() {
-  const res = await request.Get("/api/im/phrases/");
+  const res = await request.Get("/get-phrase-list");
   return res;
 }
 
 export async function addPhrase(content) {
-  const res = await request.Post("/api/im/phrase/add/", { content });
+  const res = await request.Post("/create-phrase", { content });
   return res;
 }
 
 export async function editPhrase(id, content) {
-  const res = await request.Post("/api/im/phrase/edit/", { id, content });
+  const res = await request.Post("/update-phrase", { id, content });
   return res;
 }
 
 export async function deletePhrase(id) {
-  const res = await request.Post("/api/im/phrase/delete/", { id });
+  const res = await request.Post("/delete-phrase", { id });
   return res;
 }
