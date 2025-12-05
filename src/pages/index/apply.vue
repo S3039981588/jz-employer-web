@@ -71,7 +71,7 @@ const handleAction = async (type, row) => {
         cancelButtonText: "取消",
         type: "success",
       });
-      await acceptResumesJoB({ orderId: [row.id] });
+      await acceptResumesJoB({ orderId: row.id });
       ElMessage.success("已设置为录取");
       getResumesList();
       break;
@@ -86,7 +86,7 @@ const handleAction = async (type, row) => {
         }
       );
       await rejectResumesJoB({
-        orderId: [row.id],
+        orderId: row.id,
         reject_reason: reject_reason.value,
       });
       getResumesList();

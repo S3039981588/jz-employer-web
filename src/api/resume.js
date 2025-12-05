@@ -13,7 +13,7 @@ export function getResumesListAPI(params) {
 
 // 批量接受
 export function acceptResumesJoB(params) {
-  return request.Post(`/order-reject`, params);
+  return request.Post(`/order-accept`, params);
 }
 
 // 批量拒绝

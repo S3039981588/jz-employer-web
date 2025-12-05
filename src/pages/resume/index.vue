@@ -118,7 +118,7 @@ const handleBatchAction = async (type) => {
         type: "warning",
       }
     );
-    result = await acceptResumesJoB({ orderId: orderIds });
+    result = await acceptResumesJoB({ orderIdList: orderIds });
   } else {
     const reject_reason = await ElMessageBox.prompt(
       "请输入不合适原因",
@@ -130,8 +130,8 @@ const handleBatchAction = async (type) => {
       }
     );
     result = await rejectResumesJoB({
-      orderId: orderIds,
-      reject_reason: reject_reason.value,
+      orderIdList: orderIds,
+      reason: reject_reason.value,
     });
   }
   if (result.code === 200) {

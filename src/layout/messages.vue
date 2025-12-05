@@ -6,10 +6,46 @@ import new_message_1 from '@/assets/icon/new_message_1.png';
 
 
 const queryParams = ref({
-  page: 0,
-  page_size: 10,
-  is_read: 0
+  pageNo: 1,
+  pageSize: 10,
+  isRead: false
 })
+
+// 格式化时间戳
+function formatTime(timestamp) {
+  const date = new Date(timestamp);
+  const now = new Date();
+  const diff = now - date;
+  
+  // 一分钟内
+  if (diff < 60000) {
+    return '刚刚';
+  }
+  // 一小时内
+  if (diff < 3600000) {
+    return Math.floor(diff / 60000) + '分钟前';
+  }
+  // 一天内
+  if (diff < 86400000) {
+    return Math.floor(diff / 3600000) + '小时前';
+  }
+  // 一周内
+  if (diff < 604800000) {
+    return Math.floor(diff / 86400000) + '天前';
+  }
+  // 超过一周，显示具体日期
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  const hours = String(date.getHours()).padStart(2, '0');
+  const minutes = String(date.getMinutes()).padStart(2, '0');
+  
+  // 如果是今年，不显示年份
+  if (year === now.getFullYear()) {
+    return `${month}-${day} ${hours}:${minutes}`;
+  }
+  return `${year}-${month}-${day} ${hours}:${minutes}`;
+}
 const messages = ref([
 
 ])
@@ -33,26 +69,23 @@ async function getMessagesList() {
   }
 
   loading.value = true;
-  queryParams.value.page++;
 
   try {
     const result = await getMessages(queryParams.value);
     if (result.code === 200) {
-      const newMessages = result.data.messages || [];
+      const newMessages = result.data.list || [];
       messages.value = [...messages.value, ...newMessages];
 
       // 如果返回的数据少于页面大小，说明没有更多数据了
-      if (newMessages.length < queryParams.value.page_size) {
+      if (newMessages.length < queryParams.value.pageSize) {
         hasMore.value = false;
       }
-    } else {
-      // 请求失败时回退页码
-      queryParams.value.page--;
+      
+      // 请求成功后才增加页码
+      queryParams.value.pageNo++;
     }
   } catch (error) {
     console.error('获取消息列表失败:', error);
-    // 请求失败时回退页码
-    queryParams.value.page--;
   } finally {
     loading.value = false;
   }
@@ -66,7 +99,7 @@ async function readAll() {
 
 function resetAndRefresh() {
   // 重置状态
-  queryParams.value.page = 0;
+  queryParams.value.pageNo = 1;
   messages.value = [];
   hasMore.value = true;
   loading.value = false;
@@ -104,7 +137,7 @@ init();
       </div>
 
       <div class="message-list" v-infinite-scroll="getMessagesList" :infinite-scroll-disabled="!hasMore || loading">
-        <div v-for="msg in messages" :key="msg.id" class="message-item" :class="{ 'is-read': msg.is_read }">
+        <div v-for="msg in messages" :key="msg.id" class="message-item" :class="{ 'is-read': msg.isRead }">
           <div class="message-icon">
             <el-icon class="notification-icon">
               <svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg" data-v-ea893728="">
@@ -117,7 +150,7 @@ init();
           <div class="message-content">
             <div class="message-title">{{ msg.title }}</div>
             <div class="message-text">{{ msg.content }}</div>
-            <div class="message-time">{{ msg.time }}</div>
+            <div class="message-time">{{ formatTime(msg.createTime) }}</div>
           </div>
         </div>
 
