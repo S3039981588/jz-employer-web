@@ -11,27 +11,45 @@ import { useAppStore } from "@/stores/appStore";
 const router = useRouter();
 const appStore = useAppStore();
 
-// 企业类型字典
+// 企业类型字典（employer_type）
 const employerTypeDict = ref([]);
+// 企业类型字典（company_type）
+const companyTypeDict = ref([]);
 
 // 初始化
 onMounted(async () => {
-  // 获取企业类型字典
-  await loadEmployerTypeDict();
+  // 获取字典数据
+  await Promise.all([
+    loadEmployerTypeDict(),
+    loadCompanyTypeDict()
+  ]);
   // 回显数据（如果之前有企业认证被拒绝的数据）
   loadRejectedData();
 });
 
-// 获取企业类型字典
+// 获取企业类型字典（employer_type）
 const loadEmployerTypeDict = async () => {
   try {
     const result = await getSimpleListAPI({ type: "employer_type" });
     if (result?.code === 200) {
       employerTypeDict.value = result.data || [];
-      console.log("企业类型字典:", employerTypeDict.value);
+      console.log("企业类型字典(employer_type):", employerTypeDict.value);
     }
   } catch (error) {
     console.error("获取企业类型字典失败:", error);
+  }
+};
+
+// 获取企业类型字典（company_type）
+const loadCompanyTypeDict = async () => {
+  try {
+    const result = await getSimpleListAPI({ type: "company_type" });
+    if (result?.code === 200) {
+      companyTypeDict.value = result.data || [];
+      console.log("企业类型字典(company_type):", companyTypeDict.value);
+    }
+  } catch (error) {
+    console.error("获取企业类型字典(company_type)失败:", error);
   }
 };
 
@@ -433,7 +451,14 @@ const handleSubmit = async () => {
 
           <div class="form-group">
             <label class="form-label">企业类型</label>
-            <input v-model="formData.incorporationType" type="text" class="form-input" placeholder="请输入企业类型" />
+            <el-select v-model="formData.incorporationType" placeholder="请选择企业类型" style="width: 100%">
+              <el-option
+                v-for="item in companyTypeDict"
+                :key="item.value"
+                :label="item.label"
+                :value="item.value"
+              />
+            </el-select>
           </div>
 
           <div class="form-group">

@@ -71,7 +71,7 @@ const formData = reactive({
   contactId: '' // 具体联系方式id
 })
 
-const rules = {
+const rules = computed(() => ({
   contactType: [
     { required: true, message: '请选择联系方式', trigger: 'change' }
   ],
@@ -79,11 +79,27 @@ const rules = {
     { required: true, message: '请选择策略', trigger: 'change' }
   ],
   contactId: [
-    { required: true, message: '请选择联系人', trigger: 'change' }
+    { 
+      required: isSingleStrategy.value, 
+      message: '请选择联系人', 
+      trigger: 'change' 
+    }
   ]
-}
+}))
 
 const formRef = ref(null)
+
+// 判断是否为单个策略
+const isSingleStrategy = computed(() => {
+  if (!formData.contactStrategy) return false
+  
+  // 找到选中的策略对应的label
+  const selectedStrategy = contactStrategyOptions.value.find(item => item.value === formData.contactStrategy)
+  const selectedLabel = selectedStrategy ? selectedStrategy.label : ''
+  
+  // 判断是否包含"单个"关键词
+  return selectedLabel.includes('单个')
+})
 
 // 根据选中的联系方式类型过滤联系人列表
 const filteredContactList = computed(() => {
@@ -105,6 +121,16 @@ watch(() => formData.contactType, (newValue, oldValue) => {
   // 回显数据时不清空
   if (!isEchoing.value && newValue !== oldValue && oldValue !== undefined) {
     formData.contactId = ''
+  }
+})
+
+// 监听策略变化，如果不是单个策略，清空联系人
+watch(() => formData.contactStrategy, (newValue, oldValue) => {
+  // 回显数据时不清空
+  if (!isEchoing.value && newValue !== oldValue && oldValue !== undefined) {
+    if (!isSingleStrategy.value) {
+      formData.contactId = ''
+    }
   }
 })
 
@@ -177,7 +203,7 @@ const handleSubmit = async () => {
           postId: props.item.id,
           contactType: formData.contactType,
           contactStrategy: formData.contactStrategy,
-          contactId: formData.contactId
+          contactId: isSingleStrategy.value ? formData.contactId : '' // 只有单个策略才传contactId
         }
 
         const res = await setContact(submitData)
@@ -199,7 +225,7 @@ defineExpose({
 </script>
 
 <template>
-  <el-dialog v-model="dialogVisible" title="联系系配置" width="600px" :close-on-click-modal="false" destroy-on-close>
+  <el-dialog v-model="dialogVisible" title="联系方式配置" width="600px" :close-on-click-modal="false" destroy-on-close>
     <div class="dialog-content">
       <el-form ref="formRef" :model="formData" :rules="rules" label-width="100px" class="contact-form">
         <!-- 联系方式 -->
@@ -218,8 +244,8 @@ defineExpose({
           </el-select>
         </el-form-item>
 
-        <!-- 联系人 -->
-        <el-form-item label="联系人" prop="contactId">
+        <!-- 联系人（仅在策略为单个时显示） -->
+        <el-form-item v-if="isSingleStrategy" label="联系人" prop="contactId">
           <el-select v-model="formData.contactId" placeholder="请选择联系人" :disabled="!formData.contactType">
             <el-option v-for="contact in filteredContactList" :key="contact.id" :label="contact.name"
               :value="contact.id" />
