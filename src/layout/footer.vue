@@ -2,11 +2,11 @@
   <footer class="footer">
     <div class="footer-copyright">
       <p>
-        © {{ new Date().getFullYear() }} 南京优聘之家网络科技有限公司.
+        © {{ new Date().getFullYear() }} 杭州轻职科技有限公司.
         保留所有权利
       </p>
       <p>
-        <a href="https://beian.miit.gov.cn/" target="_blank">苏ICP备2025166675号</a
+        <a href="https://beian.miit.gov.cn/" target="_blank">浙ICP备2025195272号-1</a
         ><img
           src="@/assets/image/beian.png"
           alt="公安备案图标"
