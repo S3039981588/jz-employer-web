@@ -469,9 +469,9 @@ const handleContactUs = () => {
               </div>
             </el-form>
             <button class="submit-btn" @click="handleLogin">登录</button>
-            <div class="register-link">
+            <!-- <div class="register-link">
               还没有账号？<router-link to="/register">立即注册</router-link>
-            </div>
+            </div> -->
           </div>
         </div>
       </div>
