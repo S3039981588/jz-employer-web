@@ -1,15 +1,6 @@
 import { request } from "@/utils/request";
 
 /**
- * 发送验证码 - 修改手机号
- * @param {Object} data - 修改手机号数据
- * @param {string} data.phone - 手机号
- */
-export function sendUpdatePhoneCodeAPI(data) {
-  return request.Post("/safe-send", data);
-}
-
-/**
  * 修改手机号
  * @param {Object} data - 修改手机号数据
  * @param {string} data.phone - 手机号
@@ -20,9 +11,9 @@ export function updatePhoneAPI(data) {
 }
 
 /**
- * 发送验证码 - 修改密码
+ * 发送验证码 - 修改密码/修改手机号
  */
-export function sendPasswordResetCodeAPI() {
+export function sendCodeAPI() {
   return request.Post("/safe-send-by-token");
 }
 

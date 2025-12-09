@@ -1,18 +1,27 @@
 <script setup>
-import { ref } from "vue";
+import { ref, computed } from "vue";
 import { ElMessage } from "element-plus";
 import { useCountdown } from "@vueuse/core";
-import { sendUpdatePhoneCodeAPI, updatePhoneAPI } from "@/api/user";
+import { sendCodeAPI, updatePhoneAPI } from "@/api/user";
+import { useAppStore } from "@/stores/appStore";
 
 const emit = defineEmits(['success']);
+const appStore = useAppStore();
+
+// 当前手机号
+const currentPhone = computed(() => appStore.phone);
 
 // 表单数据
 const phoneForm = ref({
-  new_phone: "",
   verification_code: "",
+  new_phone: "",
 });
 
 const phoneRules = {
+  verification_code: [
+    { required: true, message: "请输入验证码", trigger: "blur" },
+    { len: 6, message: "验证码长度应为6位", trigger: "blur" },
+  ],
   new_phone: [
     { required: true, message: "请输入新手机号", trigger: "blur" },
     {
@@ -20,10 +29,6 @@ const phoneRules = {
       message: "请输入正确的手机号",
       trigger: "blur",
     },
-  ],
-  verification_code: [
-    { required: true, message: "请输入验证码", trigger: "blur" },
-    { len: 6, message: "验证码长度应为6位", trigger: "blur" },
   ],
 };
 
@@ -58,27 +63,27 @@ const handleUpdatePhone = async () => {
 };
 
 const sendCode = async () => {
-  if (!/^1[3-9]\d{9}$/.test(phoneForm.value.new_phone)) {
-    ElMessage.warning("请输入正确的手机号");
-    return;
-  }
-  start(60);
-  const result = await sendUpdatePhoneCodeAPI({
-    phone: phoneForm.value.new_phone
-  });
-  if (result.code === 200) {
-    ElMessage.success("验证码发送成功");
-  } else {
-    ElMessage.error(result?.msg || "验证码发送失败");
+  try {
+    start(60);
+    const result = await sendCodeAPI();
+    if (result.code === 200) {
+      ElMessage.success(`验证码已发送至 ${currentPhone.value}`);
+    } else {
+      ElMessage.error(result?.msg || "验证码发送失败");
+      reset(0);
+    }
+  } catch (error) {
+    ElMessage.error(error.message || "验证码发送失败");
     reset(0);
   }
 };
 
 const resetForm = () => {
   phoneForm.value = {
-    new_phone: "",
     verification_code: "",
+    new_phone: "",
   };
+  reset(0);
 };
 
 // 暴露open方法
@@ -91,8 +96,8 @@ defineExpose({
   <!-- 修改手机号 -->
   <el-dialog v-model="dialogVisible" title="修改手机号" width="500px" destroy-on-close @close="resetForm">
     <el-form ref="phoneFormRef" :model="phoneForm" :rules="phoneRules" label-width="100px">
-      <el-form-item label="新手机号" prop="new_phone">
-        <el-input v-model="phoneForm.new_phone" placeholder="请输入新手机号" />
+      <el-form-item label="当前手机号">
+        <div class="current-phone">{{ currentPhone }}</div>
       </el-form-item>
       <el-form-item label="验证码" prop="verification_code">
         <div class="code-input">
@@ -101,6 +106,9 @@ defineExpose({
             {{ remaining > 0 ? `${remaining}s` : "获取验证码" }}
           </el-button>
         </div>
+      </el-form-item>
+      <el-form-item label="新手机号" prop="new_phone">
+        <el-input v-model="phoneForm.new_phone" placeholder="请输入新手机号" />
       </el-form-item>
     </el-form>
     <template #footer>
@@ -113,6 +121,12 @@ defineExpose({
 </template>
 
 <style lang="scss" scoped>
+.current-phone {
+  color: #606266;
+  font-size: 14px;
+  line-height: 32px;
+}
+
 .code-input {
   display: flex;
   gap: 10px;

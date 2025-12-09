@@ -3,7 +3,7 @@ import { ref } from "vue";
 import { ElMessage } from "element-plus";
 import { useAppStore } from "@/stores/appStore";
 import { useCountdown } from "@vueuse/core";
-import { sendPasswordResetCodeAPI, changePasswordAPI } from "@/api/user";
+import { sendCodeAPI, changePasswordAPI } from "@/api/user";
 const appStore = useAppStore();
 const emit = defineEmits(['success']);
 
@@ -64,7 +64,7 @@ const sendCode = async () => {
 
     try {
         start(60);
-        const result = await sendPasswordResetCodeAPI();
+        const result = await sendCodeAPI();
         if (result?.code === 200) {
             ElMessage.success("验证码发送成功");
         } else {
