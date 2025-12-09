@@ -44,8 +44,8 @@ const currentTable = ref("最新报名");
   overflow: hidden;
 
   ::v-deep(.table-section .el-table .el-table__header th) {
-    background-color: rgba(43, 193, 85, 0.05);
-    color: #534F59;
+    background-color: var(--primary-lighter);
+    color: var(--text-primary);
   }
 
   .content-header {
@@ -69,7 +69,7 @@ const currentTable = ref("最新报名");
       :deep(.el-tabs__nav) {
         border-radius: 8px;
         padding: 4px;
-        background-color: rgba(43, 193, 85, 0.05);
+        background-color: var(--primary-lighter);
       }
 
       :deep(.el-tabs__item) {
@@ -84,7 +84,7 @@ const currentTable = ref("最新报名");
 
         &.is-active {
           font-weight: 500;
-          color: #4BB560;
+          color: var(--primary-color);
           background: #fff;
           border-radius: 7px;
         }
@@ -117,7 +117,7 @@ const currentTable = ref("最新报名");
 
     &:hover {
       color: var(--primary-color);
-      background-color: rgba(41, 204, 183, 0.08);
+      background-color: var(--primary-lighter);
     }
 
     .el-icon {

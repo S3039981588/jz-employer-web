@@ -604,7 +604,7 @@ const handleSubmit = async () => {
   flex-direction: column;
   width: 100%;
   min-height: 100vh;
-  background: linear-gradient(to bottom, #63D285 35%, #EFF4F1 35%);
+  background: linear-gradient(to bottom, #4CBAC3 35%, #E8F5F7 35%);
   padding: 40px 20px 60px;
   box-sizing: border-box;
 }
@@ -693,13 +693,13 @@ const handleSubmit = async () => {
   flex: 1;
 
   &.active .step-circle {
-    background: var(--primary-color, #63D285);
+    background: var(--primary-color);
     color: white;
-    border-color: var(--primary-color, #63D285);
+    border-color: var(--primary-color);
   }
 
   &.current .step-title {
-    color: var(--primary-color, #63D285);
+    color: var(--primary-color);
     font-weight: 600;
   }
 }
@@ -738,7 +738,7 @@ const handleSubmit = async () => {
 }
 
 .step-item.active .step-line {
-  background: var(--primary-color, #63D285);
+  background: var(--primary-color);
 }
 
 // 内容区域
@@ -773,7 +773,7 @@ const handleSubmit = async () => {
   gap: 8px;
   font-size: 18px;
   font-weight: 600;
-  color: var(--primary-color, #63D285);
+  color: var(--primary-color);
   margin-bottom: 30px;
 
   i {
@@ -810,7 +810,7 @@ const handleSubmit = async () => {
 
   &:focus {
     outline: none;
-    border-color: var(--primary-color, #63D285);
+    border-color: var(--primary-color);
   }
 
   &::placeholder {
@@ -860,8 +860,8 @@ const handleSubmit = async () => {
   background: #fafafa;
 
   &:hover {
-    border-color: var(--primary-color, #63D285);
-    background: #f0f9f4;
+    border-color: var(--primary-color);
+    background: var(--primary-lighter);
   }
 }
 
@@ -888,8 +888,8 @@ const handleSubmit = async () => {
   background: #fafafa;
 
   &:hover {
-    border-color: var(--primary-color, #63D285);
-    background: #f0f9f4;
+    border-color: var(--primary-color);
+    background: var(--primary-lighter);
   }
 }
 
@@ -921,7 +921,7 @@ const handleSubmit = async () => {
   color: #666;
   margin-bottom: 20px;
   padding-left: 12px;
-  border-left: 3px solid var(--primary-color, #63D285);
+  border-left: 3px solid var(--primary-color);
 }
 
 // 操作按钮
@@ -955,8 +955,8 @@ const handleSubmit = async () => {
   color: #606266;
 
   &:hover:not(:disabled) {
-    border-color: var(--primary-color, #63D285);
-    color: var(--primary-color, #63D285);
+    border-color: var(--primary-color);
+    color: var(--primary-color);
   }
 
   &:disabled {
@@ -967,14 +967,14 @@ const handleSubmit = async () => {
 
 .next-btn,
 .submit-btn {
-  background: var(--primary-color, #63D285);
+  background: var(--primary-color);
   border: none;
   color: white;
 
   &:hover:not(:disabled) {
-    background: var(--primary-dark, #4caf7c);
+    background: var(--primary-dark);
     transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(99, 210, 133, 0.4);
+    box-shadow: 0 4px 12px rgba(76, 186, 195, 0.4);
   }
 
   &:disabled {

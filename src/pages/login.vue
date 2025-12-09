@@ -185,12 +185,12 @@ const doLogin = async () => {
           getSimpleListAPI({ type: "audit_status" }),
           getSimpleListAPI({ type: "employer_type" })
         ]);
-        
+
         if (auditStatusResult?.code === 200) {
           console.log("审核状态字典:", auditStatusResult.data);
           auditStatusDict.value = auditStatusResult.data || [];
         }
-        
+
         if (employerTypeResult?.code === 200) {
           console.log("企业类型字典:", employerTypeResult.data);
           employerTypeDict.value = employerTypeResult.data || [];
@@ -283,9 +283,9 @@ const getEmployerTypeInfo = (typeValue) => {
 // 处理认证状态
 const handleCertificationStatus = (certData) => {
   const appStore = useAppStore();
-  
+
   // 解构后端返回的数据（使用新的字段名）
-  const { 
+  const {
     name,
     employerType,
     authStatus,
@@ -314,7 +314,7 @@ const handleCertificationStatus = (certData) => {
   // 获取审核状态和企业类型信息
   const statusInfo = getAuditStatusInfo(authStatus);
   const employerTypeInfo = getEmployerTypeInfo(employerType);
-  
+
   console.log("认证数据:", {
     name,
     employerType,
@@ -363,7 +363,7 @@ const handleCertificationStatus = (certData) => {
     // 未审核，需要填写认证信息
     const typeLabel = employerTypeInfo?.label || "";
     ElMessage.info(`请完善您的${typeLabel}认证信息`);
-    
+
     // 根据企业类型跳转到对应的认证填写页面
     if (isCompany) {
       // 企业用户 - 跳转到企业认证页面
@@ -402,7 +402,7 @@ const handleContactUs = () => {
             <img src="@/assets/image/logo.png" alt="logo" />
           </div>
           <div class="header-brand-text">
-            <h1>优聘之家</h1>
+            <h1>轻职科技</h1>
             <p class="slogan">连接每一位优秀人才</p>
           </div>
         </div>
@@ -508,7 +508,7 @@ const handleContactUs = () => {
   width: 100vw;
   height: 100vh;
   overflow: auto;
-  background: linear-gradient(to bottom, #63D285 45%, #EFF4F1 55%);
+  background: linear-gradient(to bottom, #4CBAC3 45%, #E8F5F7 55%);
   min-width: 1200px;
   min-height: 800px;
 }
@@ -542,11 +542,13 @@ const handleContactUs = () => {
     align-items: center;
 
     .logo-wrapper {
+      background: #fff;
+      box-shadow: 0px 3px 6px 1px rgba(0, 0, 0, 0.16);
+      border-radius: 9px;
+      opacity: 0.57;
       width: 101px;
       height: 101px;
       margin-right: 15px;
-      background: rgba(255, 255, 255, 0.2);
-      border-radius: 8px;
       display: flex;
       align-items: center;
       justify-content: center;

@@ -117,7 +117,7 @@ getHomeStatus().then(e => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: linear-gradient(154deg, #F0FFF5 0%, #FFFFFF 100%);
+  background: linear-gradient(154deg, #E8F9FB 0%, #FFFFFF 100%);
   box-shadow: 0px 3px 6px 1px rgba(0, 0, 0, 0.08);
   border-radius: 5px;
   position: relative;
@@ -182,7 +182,7 @@ getHomeStatus().then(e => {
   height: 104px;
   width: 50%;
   padding: 20px 15px;
-  background: linear-gradient(154deg, #F0FFF5 0%, #FFFFFF 100%);
+  background: linear-gradient(154deg, #E8F9FB 0%, #FFFFFF 100%);
   box-shadow: 0px 3px 6px 1px rgba(0, 0, 0, 0.08);
   border-radius: 5px;
   position: relative;

@@ -66,7 +66,7 @@ const goBackToLogin = () => {
   flex-direction: column;
   width: 100vw;
   height: 100vh;
-  background: linear-gradient(to bottom, #63D285 50%, #EFF4F1 50%);
+  background: linear-gradient(to bottom, #4CBAC3 50%, #E8F5F7 50%);
   min-width: 1200px;
   min-height: 800px;
   overflow: auto;
@@ -112,7 +112,7 @@ const goBackToLogin = () => {
 
   &:hover {
     transform: translateY(-8px);
-    box-shadow: 0 12px 32px rgba(99, 210, 133, 0.25);
+    box-shadow: 0 12px 32px rgba(76, 186, 195, 0.25);
   }
 }
 
@@ -136,7 +136,7 @@ const goBackToLogin = () => {
 .cert-btn {
   width: 160px;
   height: 44px;
-  background: var(--primary-color, #63D285);
+  background: var(--primary-color);
   border: none;
   border-radius: 6px;
   color: white;
@@ -146,9 +146,9 @@ const goBackToLogin = () => {
   transition: all 0.3s ease;
 
   &:hover {
-    background: var(--primary-dark, #4caf7c);
+    background: var(--primary-dark);
     transform: scale(1.05);
-    box-shadow: 0 4px 12px rgba(99, 210, 133, 0.4);
+    box-shadow: 0 4px 12px rgba(76, 186, 195, 0.4);
   }
 
   &:active {
@@ -175,8 +175,8 @@ const goBackToLogin = () => {
   transition: all 0.3s ease;
 
   &:hover {
-    border-color: var(--primary-color, #63D285);
-    color: var(--primary-color, #63D285);
+    border-color: var(--primary-color);
+    color: var(--primary-color);
     transform: translateY(-2px);
   }
 

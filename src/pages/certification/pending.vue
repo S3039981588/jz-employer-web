@@ -24,31 +24,31 @@ const goLogin = () => {
         <div class="pending-icon">
           <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
             <!-- 时钟背景 -->
-            <circle cx="100" cy="100" r="80" fill="#E8F5E9" />
-            <circle cx="100" cy="100" r="70" fill="white" stroke="#4CAF50" stroke-width="4" />
+            <circle cx="100" cy="100" r="80" fill="#E8F9FB" />
+            <circle cx="100" cy="100" r="70" fill="white" stroke="#4CBAC3" stroke-width="4" />
 
             <!-- 时针 -->
-            <line x1="100" y1="100" x2="100" y2="60" stroke="#4CAF50" stroke-width="6" stroke-linecap="round" />
+            <line x1="100" y1="100" x2="100" y2="60" stroke="#4CBAC3" stroke-width="6" stroke-linecap="round" />
 
             <!-- 分针 -->
-            <line x1="100" y1="100" x2="130" y2="100" stroke="#81C784" stroke-width="4" stroke-linecap="round" />
+            <line x1="100" y1="100" x2="130" y2="100" stroke="#7DD4DB" stroke-width="4" stroke-linecap="round" />
 
             <!-- 中心点 -->
-            <circle cx="100" cy="100" r="8" fill="#4CAF50" />
+            <circle cx="100" cy="100" r="8" fill="#4CBAC3" />
 
             <!-- 刻度 -->
-            <circle cx="100" cy="40" r="4" fill="#4CAF50" />
-            <circle cx="160" cy="100" r="4" fill="#4CAF50" />
-            <circle cx="100" cy="160" r="4" fill="#4CAF50" />
-            <circle cx="40" cy="100" r="4" fill="#4CAF50" />
+            <circle cx="100" cy="40" r="4" fill="#4CBAC3" />
+            <circle cx="160" cy="100" r="4" fill="#4CBAC3" />
+            <circle cx="100" cy="160" r="4" fill="#4CBAC3" />
+            <circle cx="40" cy="100" r="4" fill="#4CBAC3" />
 
             <!-- 装饰星星 -->
             <text x="150" y="50" font-size="16" fill="#FFC107">★</text>
             <text x="50" y="160" font-size="16" fill="#FFC107">★</text>
             <text x="160" y="150" font-size="16" fill="#FFC107">★</text>
 
-            <!-- 绿色小图标（类似截图中的小图形） -->
-            <path d="M 60 130 L 70 140 L 90 120" fill="none" stroke="#4CAF50" stroke-width="4" stroke-linecap="round"
+            <!-- 青绿色小图标（类似截图中的小图形） -->
+            <path d="M 60 130 L 70 140 L 90 120" fill="none" stroke="#4CBAC3" stroke-width="4" stroke-linecap="round"
               stroke-linejoin="round" />
           </svg>
         </div>
@@ -70,7 +70,7 @@ const goLogin = () => {
   flex-direction: column;
   width: 100vw;
   min-height: 100vh;
-  background: linear-gradient(to bottom, #63D285 40%, #EFF4F1 40%);
+  background: linear-gradient(to bottom, #4CBAC3 40%, #E8F5F7 40%);
   overflow: auto;
 }
 
@@ -127,7 +127,7 @@ const goLogin = () => {
 .pending-title {
   font-size: 32px;
   font-weight: 600;
-  color: var(--primary-color, #63D285);
+  color: var(--primary-color);
   margin-bottom: 16px;
 }
 
@@ -167,7 +167,7 @@ const goLogin = () => {
         content: "✓";
         position: absolute;
         left: 0;
-        color: var(--primary-color, #63D285);
+        color: var(--primary-color);
         font-weight: bold;
         font-size: 16px;
       }
@@ -179,7 +179,7 @@ const goLogin = () => {
   min-width: 160px;
   height: 48px;
   padding: 0 40px;
-  background: var(--primary-color, #63D285);
+  background: var(--primary-color);
   border: none;
   border-radius: 24px;
   color: white;
@@ -189,9 +189,9 @@ const goLogin = () => {
   transition: all 0.3s ease;
 
   &:hover {
-    background: var(--primary-dark, #4caf7c);
+    background: var(--primary-dark);
     transform: translateY(-2px);
-    box-shadow: 0 6px 20px rgba(99, 210, 133, 0.4);
+    box-shadow: 0 6px 20px rgba(76, 186, 195, 0.4);
   }
 
   &:active {

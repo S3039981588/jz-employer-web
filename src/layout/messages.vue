@@ -205,9 +205,9 @@ init();
   &:hover,
   &:active,
   &.is-selected {
-    border-color: #2BC155;
-    color: #2BC155;
-    background: rgba(43, 193, 85, 0.15);
+    border-color: #4CBAC3;
+    color: #4CBAC3;
+    background: rgba(76, 186, 195, 0.15);
   }
 }
 

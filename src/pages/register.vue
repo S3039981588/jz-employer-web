@@ -360,7 +360,7 @@ const handleContactUs = () => {
             <img src="@/assets/image/logo.png" alt="logo" />
           </div>
           <div class="header-brand-text">
-            <h1>优聘之家</h1>
+            <h1>轻职科技</h1>
             <p class="slogan">连接每一位优秀人才</p>
           </div>
         </div>
@@ -495,7 +495,7 @@ const handleContactUs = () => {
   width: 100vw;
   height: 100vh;
   overflow: auto;
-  background: linear-gradient(to bottom, #63D285 45%, #EFF4F1 55%);
+  background: linear-gradient(to bottom, #4CBAC3 45%, #E8F5F7 55%);
   min-width: 1200px;
   min-height: 800px;
 }
@@ -527,11 +527,13 @@ const handleContactUs = () => {
     align-items: center;
 
     .logo-wrapper {
+      background: #fff;
+      box-shadow: 0px 3px 6px 1px rgba(0, 0, 0, 0.16);
+      border-radius: 9px;
+      opacity: 0.57;
       width: 101px;
       height: 101px;
       margin-right: 15px;
-      background: rgba(255, 255, 255, 0.2);
-      border-radius: 8px;
       display: flex;
       align-items: center;
       justify-content: center;
