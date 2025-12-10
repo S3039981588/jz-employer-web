@@ -124,7 +124,7 @@ nav ul li a:hover:after {
 
 .merchant-login-btn {
     display: inline-block;
-    background-color: #4CAF50;
+    background-color: #4169E1;
     color: white;
     padding: 8px 16px;
     border-radius: 4px;
@@ -133,7 +133,7 @@ nav ul li a:hover:after {
 }
 
 .merchant-login-btn:hover {
-    background-color: #3e8e41;
+    background-color: #3451b2;
     color: white;
 }
 

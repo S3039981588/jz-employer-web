@@ -2367,7 +2367,7 @@ watch(conversationList, () => {
           </div>
 
           <div v-else class="empty-list">
-            <el-empty description="欢迎使用优聘之家招聘系统" :image-size="100" />
+            <el-empty description="欢迎使用杭州轻职科技招聘系统" :image-size="100" />
           </div>
         </div>
       </div>
@@ -2396,7 +2396,7 @@ watch(conversationList, () => {
             </div>
           </div>
           <div class="header-left" v-else>
-            <span class="header-name">欢迎使用优聘之家招聘系统</span>
+            <span class="header-name">欢迎使用杭州轻职科技招聘系统</span>
           </div>
           <div class="header-right">
             <!-- 预留操作按钮区 -->
