@@ -35,13 +35,20 @@
             <ArrowRightBold />
           </el-icon>
         </div>
+
+
+        <el-tooltip content="点数与人民币比例 10:1" placement="top">
+          <el-icon class="info-icon">
+            <InfoFilled />
+          </el-icon>
+        </el-tooltip>
       </div>
 
       <div class="data-details">
         <div class="detail-item">
           <el-image class="detail-icon" :src="pointsIcon" fit="contain" />
           <div class="detail-text-content">
-            <span class="label">余额（￥）</span>
+            <span class="label">点剩余点数</span>
             <span class="value">{{ statusCounts.beansBalance }}</span>
           </div>
         </div>

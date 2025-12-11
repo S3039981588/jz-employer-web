@@ -108,7 +108,12 @@ onMounted(async () => {
 
         <div class="stat-content">
           <div class="stat-label">
-            余额（￥）
+            总剩余点数
+            <el-tooltip content="点数与人民币比例 10:1" placement="top">
+              <el-icon class="info-icon">
+                <InfoFilled />
+              </el-icon>
+            </el-tooltip>
           </div>
           <div class="stat-value">{{ stats.beansBalance }}</div>
         </div>

@@ -233,6 +233,16 @@ const handleLogin = async () => {
       return;
     }
 
+
+    // 检查是否已通过滑块验证
+    if (loginType.value === 'password') {
+      // 标记当前操作为登录
+      captchaAction.value = "login";
+      // 显示滑块验证码
+      verifyRef.value.show();
+      return;
+    }
+
     // 已验证，直接登录
     await doLogin();
   } catch (error) {
