@@ -177,34 +177,35 @@ const doLogin = async () => {
     );
 
     if (res?.code == 200) {
-      const appStore = useAppStore();
+      if (res.data.level == 0) {
+        // 并发获取字典数据
+        try {
+          const [auditStatusResult, employerTypeResult] = await Promise.all([
+            getSimpleListAPI({ type: "audit_status" }),
+            getSimpleListAPI({ type: "employer_type" })
+          ]);
 
-      // 并发获取字典数据
-      try {
-        const [auditStatusResult, employerTypeResult] = await Promise.all([
-          getSimpleListAPI({ type: "audit_status" }),
-          getSimpleListAPI({ type: "employer_type" })
-        ]);
+          if (auditStatusResult?.code === 200) {
+            console.log("审核状态字典:", auditStatusResult.data);
+            auditStatusDict.value = auditStatusResult.data || [];
+          }
 
-        if (auditStatusResult?.code === 200) {
-          console.log("审核状态字典:", auditStatusResult.data);
-          auditStatusDict.value = auditStatusResult.data || [];
+          if (employerTypeResult?.code === 200) {
+            console.log("企业类型字典:", employerTypeResult.data);
+            employerTypeDict.value = employerTypeResult.data || [];
+          }
+        } catch (dictError) {
+          console.error("获取字典数据失败:", dictError);
         }
 
-        if (employerTypeResult?.code === 200) {
-          console.log("企业类型字典:", employerTypeResult.data);
-          employerTypeDict.value = employerTypeResult.data || [];
-        }
-      } catch (dictError) {
-        console.error("获取字典数据失败:", dictError);
-      }
 
-      const certStatus = await checkRegistrationStatus();
-      if (certStatus) {
-        handleCertificationStatus(certStatus);
-      } else {
-        router.push("/home");
-      }
+        const certStatus = await checkRegistrationStatus();
+        if (certStatus) {
+          handleCertificationStatus(certStatus);
+        } else {
+          router.push("/home");
+        }
+      } else { router.push("/home"); }
     } else {
       // 登录失败，重置验证状态
       isCaptchaVerified.value = false;
