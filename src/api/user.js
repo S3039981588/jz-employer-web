@@ -47,7 +47,7 @@ export function getEmployeeAdd(data) {
 
 // 更新子账号
 export function getEmployeeUpdate(data) {
-  return request.Put("/safe-update-account", data);
+  return request.Post("/safe-update-account", data);
 }
 
 // 更新在线状态
