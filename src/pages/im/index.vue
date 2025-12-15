@@ -877,12 +877,22 @@ const sendMessage = async () => {
         // 处理消息发送后的滚动
         handleMessageSent();
 
-        // 更新消息状态为已发送
+        // 更新消息状态为已发送，并更新服务器时间戳
         const index = messages.value.findIndex(
           (m) => m.msgID === newMessage.msgID
         );
         if (index !== -1) {
+          // 更新服务器返回的时间戳
+          const serverTimestamp = imResponse.data.message.time;
+          const serverDate = new Date(serverTimestamp * 1000);
+          const serverTimeStr = serverDate.toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          });
+          
           messages.value[index].status = "success";
+          messages.value[index].timestamp = serverTimestamp;
+          messages.value[index].time = serverTimeStr;
 
           // 发送成功后，拉取消息已读状态
           setTimeout(() => {
@@ -958,10 +968,20 @@ const sendQuickReply = async (content) => {
     // 处理消息发送后的滚动
     handleMessageSent();
 
-    // 更新消息状态为已发送
+    // 更新消息状态为已发送，并更新服务器时间戳
     const index = messages.value.findIndex((m) => m.msgID === newMessage.msgID);
     if (index !== -1) {
+      // 更新服务器返回的时间戳
+      const serverTimestamp = imResponse.data.message.time;
+      const serverDate = new Date(serverTimestamp * 1000);
+      const serverTimeStr = serverDate.toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+      
       messages.value[index].status = "success";
+      messages.value[index].timestamp = serverTimestamp;
+      messages.value[index].time = serverTimeStr;
 
       // 发送成功后，拉取消息已读状态
       setTimeout(() => {
@@ -1170,9 +1190,19 @@ const handleImageUpload = async (file) => {
     // 上传成功后更新消息内容
     const idx = messages.value.findIndex((m) => m.msgID === localMsgId);
     if (idx !== -1) {
+      // 更新服务器返回的时间戳
+      const serverTimestamp = imResponse.data.message.time;
+      const serverDate = new Date(serverTimestamp * 1000);
+      const serverTimeStr = serverDate.toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+      
       messages.value[idx].msgID = imResponse.data.message.ID;
       messages.value[idx].message = imResponse.data.message;
       messages.value[idx].status = "success";
+      messages.value[idx].timestamp = serverTimestamp;
+      messages.value[idx].time = serverTimeStr;
       
       // 更新 imageInfo 的真实 url
       if (imResponse.data.message.payload?.imageInfoArray?.length > 0) {
