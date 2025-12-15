@@ -1173,7 +1173,29 @@ const handleImageUpload = async (file) => {
       messages.value[idx].msgID = imResponse.data.message.ID;
       messages.value[idx].message = imResponse.data.message;
       messages.value[idx].status = "success";
-      // 可根据 imResponse.data.message 更新 imageInfo 的真实 url
+      
+      // 更新 imageInfo 的真实 url
+      if (imResponse.data.message.payload?.imageInfoArray?.length > 0) {
+        const [thumbnailImage, originalImage] =
+          imResponse.data.message.payload.imageInfoArray.reduce(
+            (acc, item) => {
+              if (item.type === 1) acc[0] = item;
+              if (item.type === 0) acc[1] = item;
+              return acc;
+            },
+            [null, null]
+          );
+
+        messages.value[idx].imageInfo = {
+          ...messages.value[idx].imageInfo,
+          smallImageUrl: thumbnailImage?.url || messages.value[idx].imageInfo.smallImageUrl,
+          mediumImageUrl: thumbnailImage?.url || messages.value[idx].imageInfo.mediumImageUrl,
+          originalImageUrl: originalImage?.url || thumbnailImage?.url || messages.value[idx].imageInfo.mediumImageUrl,
+          width: originalImage?.width || 200,
+          height: originalImage?.height || 200,
+          processed: true,
+        };
+      }
 
       // 发送成功后，拉取消息已读状态
       setTimeout(() => {
