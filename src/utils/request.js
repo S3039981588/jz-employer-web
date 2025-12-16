@@ -42,7 +42,7 @@ const { onAuthRequired, onResponseRefreshToken } =
       // 响应时触发，可获取到response和method，并返回boolean表示token是否过期
       // 当服务端返回401时，表示token过期
       isExpired: (response, method) => {
-        return response.status === 401;
+        return response.code === 401;
       },
 
       // 当token过期时触发，在此函数中触发刷新token
@@ -97,7 +97,7 @@ export const request = createAlova({
       if (data?.code != 200) {
         ElMessage.error(data.msg);
       }
-      if (!data && response.status !== 200) {
+      if (!data && response.code !== 200) {
         throw new Error(response.statusText);
       }
       return data;
