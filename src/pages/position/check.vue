@@ -491,7 +491,7 @@ async function saveAutoSettings() {
         </div>
         <div class="salary-tag">
           <el-image :src="gold" class="salary-icon"></el-image>
-          <span class="salary-value">{{ salaryDisplay }}</span>
+          <span class="salary-value">{{ props.item.salaryShow }}</span>
         </div>
       </div>
       <div class="basic-info">
