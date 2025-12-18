@@ -24,6 +24,17 @@ export const useIMStore = defineStore(
       () => messageList.value[currentConversation.value] || []
     );
 
+    // 计算总未读数
+    const totalUnreadCount = computed(() => {
+      if (!Array.isArray(conversationList.value)) return 0;
+      
+      const total = conversationList.value.reduce((sum, conversation) => {
+        return sum + (conversation.unreadCount || 0);
+      }, 0);
+      
+      return total > 99 ? 99 : total;
+    });
+
     // 事件监听注册与注销
     let eventRegistered = false;
     function registerEvents() {
@@ -543,6 +554,7 @@ export const useIMStore = defineStore(
 
       // 计算属性
       currentMessages,
+      totalUnreadCount,
 
       // 方法
       login,

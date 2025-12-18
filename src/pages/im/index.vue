@@ -2263,11 +2263,6 @@ watch(conversationList, () => {
       <div class="conversation-list">
         <div class="list-header">
           <span class="header-title">会话列表</span>
-          <el-badge
-            :value="totalUnreadCount"
-            :hidden="totalUnreadCount === 0"
-            class="unread-badge"
-          />
         </div>
         <div
           class="list-content"

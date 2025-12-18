@@ -4,6 +4,7 @@ import ExportEcecl from './exportEcecl.vue';
 import Messages from './messages.vue';
 import Userinfo from './userinfo.vue';
 import { useAppStore } from "@/stores/appStore";
+import { useIMStore } from "@/stores/im";
 import { computed, ref } from "vue";
 
 import home from '@/assets/icon/home.png';
@@ -19,6 +20,7 @@ import feedback_1 from '@/assets/icon/feedback_1.png';
 
 
 const appStore = useAppStore();
+const imStore = useIMStore();
 
 const isPopoverActive = ref(false);
 const isHovering = ref(false);
@@ -53,6 +55,12 @@ const menus = computed(() => {
                     <el-image style="width: 15px; height: 15px"
                         :src="$route.path.startsWith(menu.path) || hoveredMenu === menu.path ? menu.activeIcon : menu.inactiveIcon" />
                     <span>{{ menu.label }}</span>
+                    <el-badge 
+                        v-if="menu.path === '/im' && imStore.totalUnreadCount > 0"
+                        :value="imStore.totalUnreadCount"
+                        :max="99"
+                        class="nav-badge"
+                    />
                 </RouterLink>
             </nav>
             <!-- 右侧功能区 -->
@@ -113,6 +121,19 @@ const menus = computed(() => {
 
             span {
                 margin-left: 6px;
+            }
+
+            .nav-badge {
+                margin-left: 4px;
+                
+                :deep(.el-badge__content) {
+                    background-color: #f56c6c;
+                    border: none;
+                    height: 16px;
+                    line-height: 16px;
+                    padding: 0 5px;
+                    font-size: 11px;
+                }
             }
 
             &:hover {
