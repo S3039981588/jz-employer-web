@@ -2587,6 +2587,38 @@ watch(conversationList, () => {
                         </div>
                       </template>
 
+                      <!-- 联系方式卡片消息 -->
+                      <template
+                        v-else-if="
+                          message.messageType === 'contactCard' && message.contactCardInfo
+                        "
+                      >
+                        <div class="contact-card-message">
+                          <div class="card-header">
+                            <div class="card-info">
+                              <div class="card-name">{{ message.contactCardInfo.name }}</div>
+                              <div class="card-type">{{ message.contactCardInfo.contactType }}</div>
+                            </div>
+                          </div>
+                          <div class="card-contact">
+                            <span class="contact-label">联系方式：</span>
+                            <span class="contact-value">{{ message.contactCardInfo.contact }}</span>
+                          </div>
+                          <el-image
+                            v-if="message.contactCardInfo.imageUrl"
+                            :src="message.contactCardInfo.imageUrl"
+                            class="card-qrcode"
+                            fit="contain"
+                            :preview-src-list="[message.contactCardInfo.imageUrl]"
+                            :initial-index="0"
+                            :preview-teleported="true"
+                          />
+                          <div class="card-description" v-if="message.contactCardInfo.description">
+                            {{ message.contactCardInfo.description }}
+                          </div>
+                        </div>
+                      </template>
+
                       <!-- 其他类型消息 -->
                       <template v-else>
                         {{ message.content }}
@@ -3689,6 +3721,74 @@ watch(conversationList, () => {
       font-size: 24px;
       color: var(--el-color-danger);
     }
+  }
+}
+
+// 联系方式卡片样式
+.contact-card-message {
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 12px;
+  min-width: 240px;
+  max-width: 300px;
+
+  .card-header {
+    margin-bottom: 12px;
+
+    .card-info {
+      .card-name {
+        font-size: 14px;
+        font-weight: 500;
+        color: #333;
+        margin-bottom: 4px;
+      }
+
+      .card-type {
+        font-size: 12px;
+        color: #999;
+      }
+    }
+  }
+
+  .card-contact {
+    background: #f5f7fa;
+    padding: 8px 12px;
+    border-radius: 4px;
+    margin-bottom: 12px;
+    font-size: 13px;
+
+    .contact-label {
+      color: #666;
+      margin-right: 4px;
+    }
+
+    .contact-value {
+      color: #333;
+      font-weight: 500;
+      user-select: text;
+    }
+  }
+
+  .card-qrcode {
+    width: 100%;
+    max-width: 200px;
+    height: auto;
+    margin: 0 auto 12px;
+    display: block;
+    border-radius: 4px;
+    cursor: pointer;
+    
+    :deep(.el-image__inner) {
+      border-radius: 4px;
+    }
+  }
+
+  .card-description {
+    font-size: 12px;
+    color: #999;
+    line-height: 1.5;
+    text-align: center;
   }
 }
 

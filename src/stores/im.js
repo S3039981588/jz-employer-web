@@ -297,6 +297,29 @@ export const useIMStore = defineStore(
         case TencentCloudChat.TYPES.MSG_FILE:
           return "[文件]";
         case TencentCloudChat.TYPES.MSG_CUSTOM:
+          // 处理自定义消息
+          if (message.payload?.data) {
+            try {
+              const customData = typeof message.payload.data === 'string' 
+                ? JSON.parse(message.payload.data) 
+                : message.payload.data;
+              
+              // 联系方式卡片
+              if (customData.businessID === 'ContactCard') {
+                return {
+                  type: "contactCard",
+                  name: customData.name || "联系人",
+                  contact: customData.contact || "",
+                  contactType: customData.type || "微信",
+                  imageUrl: customData.imageUrl || "",
+                  description: message.payload.description || "联系方式",
+                  text: "[联系方式]",
+                };
+              }
+            } catch (error) {
+              console.error("解析自定义消息失败:", error);
+            }
+          }
           return "[自定义消息]";
         case TencentCloudChat.TYPES.MSG_LOCATION:
           return "[位置]";
@@ -364,6 +387,7 @@ export const useIMStore = defineStore(
           let content = "";
           let messageType = "text";
           let imageInfo = null;
+          let contactCardInfo = null;
 
           if (msg.type === TencentCloudChat.TYPES.MSG_TEXT) {
             content = msg.payload?.text || "";
@@ -382,6 +406,25 @@ export const useIMStore = defineStore(
                 originalImageUrl: formattedContent.originalImageUrl,
                 width: formattedContent.width,
                 height: formattedContent.height,
+              };
+            } else {
+              content = formattedContent;
+            }
+          } else if (msg.type === TencentCloudChat.TYPES.MSG_CUSTOM) {
+            // 处理自定义消息
+            const formattedContent = formatMessageContent(msg);
+            if (
+              typeof formattedContent === "object" &&
+              formattedContent.type === "contactCard"
+            ) {
+              messageType = "contactCard";
+              content = "[联系方式]"; // 兼容纯文本显示
+              contactCardInfo = {
+                name: formattedContent.name,
+                contact: formattedContent.contact,
+                contactType: formattedContent.contactType,
+                imageUrl: formattedContent.imageUrl,
+                description: formattedContent.description,
               };
             } else {
               content = formattedContent;
@@ -411,6 +454,7 @@ export const useIMStore = defineStore(
             status: msg.status,
             messageType: messageType,
             imageInfo: imageInfo,
+            contactCardInfo: contactCardInfo,
             isDateSeparator: false,
             needReadReceipt: msg.needReadReceipt,
             isPeerRead: isMe ? msg.isPeerRead : msg.readReceiptInfo.isPeerRead,
@@ -457,7 +501,31 @@ export const useIMStore = defineStore(
         }
         console.log(sdkRes.data, "sdkRes.data");
 
-        conversationList.value = sdkRes.data?.conversationList || sdkRes.data || [];
+        let conversations = sdkRes.data?.conversationList || sdkRes.data || [];
+        
+        // 处理会话列表中的自定义消息显示
+        conversations = conversations.map(conversation => {
+          if (conversation.lastMessage && conversation.lastMessage.type === TencentCloudChat.TYPES.MSG_CUSTOM) {
+            try {
+              const payload = conversation.lastMessage.payload;
+              if (payload && payload.data) {
+                const customData = typeof payload.data === 'string' 
+                  ? JSON.parse(payload.data) 
+                  : payload.data;
+                
+                // 如果是联系方式卡片，使用description作为显示文本
+                if (customData.businessID === 'ContactCard' && payload.description) {
+                  conversation.lastMessage.messageForShow = payload.description;
+                }
+              }
+            } catch (error) {
+              console.error('处理会话列表自定义消息失败:', error);
+            }
+          }
+          return conversation;
+        });
+        
+        conversationList.value = conversations;
         if (!Array.isArray(conversationList.value) || conversationList.value.length === 0) {
           console.warn('SDK会话列表为空或格式不正确');
         }
