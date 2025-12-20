@@ -29,6 +29,24 @@ const verifyRef = ref(null);
 const captchaVerification = ref("");
 const captchaAction = ref(""); // 标记滑块验证的用途：'sendCode' 或 'login'
 
+// 禁止页面滚动
+const disableScroll = () => {
+  document.body.style.overflow = 'hidden';
+  document.body.style.position = 'fixed';
+  document.body.style.width = '100%';
+  document.body.style.top = `-${window.scrollY}px`;
+};
+
+// 恢复页面滚动
+const enableScroll = () => {
+  const scrollY = document.body.style.top;
+  document.body.style.overflow = '';
+  document.body.style.position = '';
+  document.body.style.width = '';
+  document.body.style.top = '';
+  window.scrollTo(0, parseInt(scrollY || '0') * -1);
+};
+
 // 表单验证规则
 const validatePhone = (rule, value, callback) => {
   if (!value) {
@@ -96,6 +114,8 @@ const sendCode = async () => {
     if (!isCaptchaVerified.value) {
       // 标记当前操作为发送验证码
       captchaAction.value = "sendCode";
+      // 禁止页面滚动
+      disableScroll();
       // 显示滑块验证码
       verifyRef.value.show();
       return;
@@ -143,6 +163,9 @@ const handleCaptchaSuccess = async (params) => {
     captchaVerification.value = params.captchaVerification;
     // captchaToken.value = params.
 
+    // 恢复页面滚动
+    enableScroll();
+
     // 根据操作类型执行不同的后续操作
     if (captchaAction.value === "sendCode") {
       // 验证成功后发送验证码
@@ -157,6 +180,8 @@ const handleCaptchaSuccess = async (params) => {
 
   } catch (error) {
     isCaptchaVerified.value = false;
+    // 确保恢复滚动
+    enableScroll();
   }
 };
 
@@ -239,6 +264,8 @@ const handleLogin = async () => {
     if (loginType.value === 'password') {
       // 标记当前操作为登录
       captchaAction.value = "login";
+      // 禁止页面滚动
+      disableScroll();
       // 显示滑块验证码
       verifyRef.value.show();
       return;
@@ -390,6 +417,19 @@ const handleContactUs = () => {
 
   window.open(serviceUrl, "_blank");
 };
+
+// 滑块验证关闭回调
+const handleCaptchaClose = () => {
+  // 恢复页面滚动
+  enableScroll();
+  // 重置操作标记
+  captchaAction.value = "";
+};
+
+// 组件卸载时恢复滚动
+onUnmounted(() => {
+  enableScroll();
+});
 </script>
 
 <template>
@@ -498,7 +538,7 @@ const handleContactUs = () => {
 
     <!-- 滑块验证码组件 -->
     <Verify ref="verifyRef" mode="pop" captchaType="blockPuzzle" :imgSize="{ width: '310px', height: '155px' }"
-      @success="handleCaptchaSuccess" />
+      @success="handleCaptchaSuccess" @close="handleCaptchaClose" />
   </div>
 </template>
 
