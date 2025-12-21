@@ -238,22 +238,30 @@ const handleExport = () => {
     type: "info",
   })
     .then(async () => {
-      const handleDate = [];
-      if (start_date.value) {
-        handleDate.push(dayjs(start_date.value).format("YYYY-MM-DD"));
-      }
-      if (end_date.value) {
-        handleDate.push(dayjs(end_date.value).format("YYYY-MM-DD"));
-      }
-
       const params = {
         status: activeTab.value,
         keyword: searchKeyword.value,
         ...(filters.gender !== 0 && { sex: filters.gender }), // 只有选择了具体性别才传sex参数
-        ...(handleDate.length > 0 && { handleDate }),
         isAsc: filters.sort_order,
       };
-      await exportResumesAPI(params);
+
+      // 手动构建URL参数，处理多个同名参数
+      const urlParams = new URLSearchParams();
+      Object.entries(params).forEach(([key, value]) => {
+        if (value !== null && value !== undefined && value !== '') {
+          urlParams.append(key, value);
+        }
+      });
+
+      // 添加日期参数 - 使用多个同名参数的形式
+      if (start_date.value) {
+        urlParams.append('handleDate', dayjs(start_date.value).format("YYYY-MM-DD"));
+      }
+      if (end_date.value) {
+        urlParams.append('handleDate', dayjs(end_date.value).format("YYYY-MM-DD"));
+      }
+
+      await exportResumesAPI(urlParams);
     })
     .catch(() => { });
 };
@@ -271,25 +279,34 @@ const loading = ref(false);
 async function getResumesList() {
   try {
     loading.value = true;
-    const handleDate = [];
-    if (start_date.value) {
-      handleDate.push(dayjs(start_date.value).format("YYYY-MM-DD"));
-    }
-    if (end_date.value) {
-      handleDate.push(dayjs(end_date.value).format("YYYY-MM-DD"));
-    }
 
     const params = {
-      ...pagination,
+      pageNo: pagination.pageNo,
+      pageSize: pagination.pageSize,
       status: activeTab.value,
       keyword: searchKeyword.value,
       ...(filters.gender !== 0 && { sex: filters.gender }), // 只有选择了具体性别才传sex参数
-      ...(handleDate.length > 0 && { handleDate }),
       isAsc: filters.sort_order,
     };
 
-    console.log("params", params);
-    const res = await getResumesListAPI(params);
+    // 手动构建URL参数，处理多个同名参数
+    const urlParams = new URLSearchParams();
+    Object.entries(params).forEach(([key, value]) => {
+      if (value !== null && value !== undefined && value !== '') {
+        urlParams.append(key, value);
+      }
+    });
+
+    // 添加日期参数 - 使用多个同名参数的形式
+    if (start_date.value) {
+      urlParams.append('handleDate', dayjs(start_date.value).format("YYYY-MM-DD"));
+    }
+    if (end_date.value) {
+      urlParams.append('handleDate', dayjs(end_date.value).format("YYYY-MM-DD"));
+    }
+
+    console.log("params", urlParams.toString());
+    const res = await getResumesListAPI(urlParams);
     selectedRows.value = [];
     
     // 转换后端数据格式为组件期望的格式

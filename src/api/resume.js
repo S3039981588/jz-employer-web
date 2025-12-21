@@ -8,6 +8,10 @@ export function getResumesNumAPI() {
 
 // 获取简历
 export function getResumesListAPI(params) {
+  // 如果params是URLSearchParams，直接拼接到URL
+  if (params instanceof URLSearchParams) {
+    return request.Get(`/order-list?${params.toString()}`);
+  }
   return request.Get(`/order-list`, { params });
 }
 
@@ -23,6 +27,12 @@ export function rejectResumesJoB(params) {
 
 //  导出简历
 export function exportResumesAPI(params) {
+  // 如果params是URLSearchParams，直接拼接到URL
+  if (params instanceof URLSearchParams) {
+    return request
+      .Get(`/order-export?${params.toString()}`, { responseType: "blob" })
+      .then((response) => handleExportResponse(response, "简历明细.xlsx"));
+  }
   return request
     .Get(`/order-export`, { params, responseType: "blob" })
     .then((response) => handleExportResponse(response, "简历明细.xlsx"));
