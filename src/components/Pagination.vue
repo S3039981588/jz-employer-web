@@ -3,7 +3,7 @@ import { ref, watch } from 'vue'
 
 const props = defineProps({
   // 当前页码
-  page: {
+  pageNo: {
     type: Number,
     default: 1
   },
@@ -22,11 +22,11 @@ const props = defineProps({
 const emit = defineEmits(['change'])
 
 // 内部状态
-const currentPage = ref(props.page)
+const currentPage = ref(props.pageNo)
 const currentPageSize = ref(props.pageSize)
 
 // 监听props变化
-watch(() => props.page, (newVal) => {
+watch(() => props.pageNo, (newVal) => {
   currentPage.value = newVal
 })
 
@@ -50,7 +50,7 @@ const handleSizeChange = (val) => {
 // 发出change事件
 const emitChange = () => {
   emit('change', {
-    page: currentPage.value,
+    pageNo: currentPage.value,
     pageSize: currentPageSize.value
   })
 }

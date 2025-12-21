@@ -39,8 +39,8 @@ const handleSizeChange = (size) => {
 };
 
 // 处理页码变化
-const handleCurrentChange = (page) => {
-  pagination.pageNo = page;
+const handleCurrentChange = (pageNo) => {
+  pagination.pageNo = pageNo;
   getRecruiterStatsList();
 };
 
@@ -174,7 +174,7 @@ onMounted(async () => {
 
       <!-- 分页 -->
       <div class="pagination-section" v-if="positionList.length > 0">
-        <el-pagination v-model:current-page="pagination.page" v-model:page-size="pagination.pageSize"
+        <el-pagination v-model:current-page="pagination.pageNo" v-model:page-size="pagination.pageSize"
           :total="pagination.total" :page-sizes="[10, 20, 50, 100]" layout="total, sizes, prev, pager, next, jumper"
           @size-change="handleSizeChange" @current-change="handleCurrentChange" />
       </div>

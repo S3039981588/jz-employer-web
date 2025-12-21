@@ -35,8 +35,8 @@ const handleSearch = async () => {
 };
 
 // 处理分页变化
-const handleCurrentChange = async ({ page, pageSize }) => {
-  queryParams.value.pageNo = page;
+const handleCurrentChange = async ({ pageNo, pageSize }) => {
+  queryParams.value.pageNo = pageNo;
   queryParams.value.pageSize = pageSize;
   await getList();
 };

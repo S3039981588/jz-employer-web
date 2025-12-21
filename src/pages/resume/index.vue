@@ -287,6 +287,8 @@ async function getResumesList() {
       ...(handleDate.length > 0 && { handleDate }),
       isAsc: filters.sort_order,
     };
+
+    console.log("params", params);
     const res = await getResumesListAPI(params);
     selectedRows.value = [];
     
@@ -365,9 +367,9 @@ getDictData();
         <el-tab-pane v-for="(item, index) in applyStatusList" :key="index" :name="item.value">
           <template #label>{{ item.label }} ({{ stats[item.value] || 0 }})</template>
         </el-tab-pane>
-        <!-- <el-tab-pane name="all">
+        <el-tab-pane name="">
           <template #label>全部 ({{ stats.total || 0 }})</template>
-        </el-tab-pane> -->
+        </el-tab-pane>
       </el-tabs>
 
       <div class="filter-row">
@@ -467,7 +469,7 @@ getDictData();
 
       <!-- 分页 -->
       <div class="pagination-section">
-        <el-pagination v-model:current-page="pagination.page" v-model:page-size="pagination.pageSize"
+        <el-pagination v-model:current-page="pagination.pageNo" v-model:page-size="pagination.pageSize"
           :total="pagination.total" :page-sizes="[10, 20, 50, 100]" layout="total, sizes, prev, pager, next, jumper"
           @size-change="handlePageChange" @current-change="handlePageChange" />
       </div>
