@@ -8,7 +8,7 @@
       <p>
         <a href="https://beian.miit.gov.cn/" target="_blank">浙ICP备2025195272号-1</a
         >
-        <!-- <img
+        <img
           src="@/assets/image/beian.png"
           alt="公安备案图标"
           width="16"
@@ -19,8 +19,8 @@
           href="https://beian.mps.gov.cn/#/query/webSearch?code=32011502013261"
           rel="noreferrer"
           target="_blank"
-          >苏公网安备32011502013261号</a
-        > -->
+          >浙公网安备33011002018752号</a
+        >
       </p>
     </div>
   </footer>
