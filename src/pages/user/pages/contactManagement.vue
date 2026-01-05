@@ -222,6 +222,28 @@ const getContactTypeLabel = (value) => {
     return type ? type.label : value
 }
 
+// 处理状态切换
+const handleStatusChange = async (contact) => {
+    try {
+        const res = await editContact({
+            id: contact.id,
+            status: contact.status
+        })
+        if (res.code === 200) {
+            ElMessage.success(contact.status ? '已启用' : '已禁用')
+        } else {
+            // 失败时恢复原状态
+            contact.status = !contact.status
+            ElMessage.error(res.msg || '状态更新失败')
+        }
+    } catch (error) {
+        // 失败时恢复原状态
+        contact.status = !contact.status
+        console.error('状态更新失败:', error)
+        ElMessage.error('状态更新失败')
+    }
+}
+
 onMounted(async () => {
     await loadContactTypes()
     fetchContactList()
@@ -270,6 +292,16 @@ onMounted(async () => {
                         <el-image v-if="row.qrFileId" :src="row.qrFileId" fit="cover" class="qr-thumbnail"
                             :preview-teleported="true" :preview-src-list="[row.qrFileId]" />
                         <span v-else class="no-qr">无</span>
+                    </template>
+                </el-table-column>
+                <el-table-column label="状态">
+                    <template #default="{ row }">
+                        <el-switch
+                            v-model="row.status"
+                            :active-value="true"
+                            :inactive-value="false"
+                            @click="handleStatusChange(row)"
+                        />
                     </template>
                 </el-table-column>
                 <el-table-column fixed="right" label="操作" align="center" width="150">
