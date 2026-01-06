@@ -433,9 +433,9 @@ const handleContactUs = () => {
                 <el-form-item prop="agreement">
                   <el-checkbox v-model="formData.agreement">
                     我已阅读并同意
-                    <router-link to="/userAgreement?name=yzp" class="link">《用户协议》</router-link>
+                    <router-link to="/userAgreement" class="link">《用户协议》</router-link>
                     和
-                    <router-link to="/privacyPolicy?name=yzp" class="link">《隐私政策》</router-link>
+                    <router-link to="/privacyPolicy" class="link">《隐私政策》</router-link>
                   </el-checkbox>
                 </el-form-item>
               </div>
