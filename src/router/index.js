@@ -47,17 +47,6 @@ const router = createRouter({
       name: "UserAgreement",
       component: () => import("@/pages/doc/userAgreement.vue"),
     },
-    // APP专用文档路由 - 通过接口获取内容
-    {
-      path: "/app/privacyPolicy",
-      name: "AppPrivacyPolicy",
-      component: () => import("@/pages/doc/appPrivacyPolicy.vue"),
-    },
-    {
-      path: "/app/userAgreement",
-      name: "AppUserAgreement",
-      component: () => import("@/pages/doc/appUserAgreement.vue"),
-    },
     // 主要应用路由
     {
       path: "/",
