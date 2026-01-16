@@ -18,34 +18,27 @@ const router = useRouter();
 const tableData = ref([]);
 const imStore = useIMStore();
 const applyStatusList = ref([]);
-const { company_name, name, userInfo } = storeToRefs(useAppStore());
 
 
 const handleChat = async (row) => {
-  const customData = {
-    company_name: company_name.value,
-    gender: row.applicant.gender,
-    age: row.applicant.birthday,
-    job_title: row.job.title,
-    job_salary: row.job.salary,
-    job_id: row.job.id,
-    application_id: row.id,
-  };
-  const conversationID = `C2C${row.im_id}`;
-  imStore.setCurrentConversation(conversationID);
-  const messageList = await imStore.getMessageList();
-
-  if (messageList.length === 0) {
-    await imStore.sendInformation(
-      conversationID,
-      "您好，我是招聘负责人，请问您对我们的职位感兴趣吗？"
-    );
+  if (!row.im_id) {
+    ElMessage.warning("该用户暂无IM账号，无法发起会话");
+    return;
   }
-  await imStore.setConversationCustomData(customData);
-
-  router.push({
-    path: "/im",
-  });
+  
+  try {
+    const conversationID = `C2C${row.im_id}`;
+    await imStore.setCurrentConversation(conversationID);
+    
+    // 跳转到沟通中心
+    router.push({
+      path: "/im",
+      query: { conversationID: row.im_id }
+    });
+  } catch (error) {
+    console.error("发起会话失败:", error);
+    ElMessage.error("发起会话失败，请稍后重试");
+  }
 };
 
 // 处理操作按钮点击
@@ -113,7 +106,7 @@ async function getResumesList() {
         id: item.id,
         status: item.status, // 保持后端原有状态
         created_time: item.createTime,
-        im_id: item.customerId, // IM ID 使用客户ID
+        im_id: item.customerImAccount, // IM ID customerImAccount
         applicant: {
           name: item.username,
           phone: item.customerMobile,

@@ -8,11 +8,12 @@ import {
   computed,
   toRaw,
 } from "vue";
+import { useRoute } from "vue-router";
 import { useIMStore } from "@/stores/im";
 import { useAppStore } from "@/stores/appStore";
 import { storeToRefs } from "pinia";
 import TencentCloudChat from "@tencentcloud/chat";
-import { getPhrases, addPhrase, editPhrase, deletePhrase } from "@/api/im";
+import { getPhrases, addPhrase, editPhrase, deletePhrase, getCustomerInfo } from "@/api/im";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { Star, More, Check } from "@element-plus/icons-vue";
 import { useMessageObserver } from "@/composables/useMessageObserver";
@@ -23,6 +24,7 @@ import { useScroll } from "@/composables/useScroll";
 import picture from "@/assets/icon/picture.png";
 import phrases from "@/assets/icon/phrases.png";
 
+const route = useRoute();
 const appStore = useAppStore();
 const imStore = useIMStore();
 const { conversationList, newMessageList } = storeToRefs(imStore);
@@ -183,6 +185,9 @@ const handleSelectPerson = async (person) => {
     return;
   }
 
+  console.log(111, person);
+
+
   // 直接从 conversationList 查找
   const conversation = conversationList.value.find(
     (item) => item.userProfile.userID === person.userProfile.userID
@@ -294,10 +299,21 @@ const handleSelectPerson = async (person) => {
       // 异步获取用户资料 - 优先级较低
       const fetchUserProfile = async () => {
         try {
+          // 获取 IM 用户资料
           const userProfile = await imStore.getUserProfile(userID);
 
-          
-          if (userProfile && isStillSelected()) {
+          // 获取业务接口的客户信息（手机号等）
+          let customerInfo = null;
+          try {
+            const customerRes = await getCustomerInfo(userID);
+            if (customerRes.code === 200 && customerRes.data) {
+              customerInfo = customerRes.data;
+            }
+          } catch (e) {
+            console.error("获取客户业务信息失败:", e);
+          }
+
+          if (isStillSelected()) {
             // 确保对象结构存在
             if (!selectedPersonData.value.userProfile) {
               selectedPersonData.value.userProfile = {};
@@ -306,12 +322,19 @@ const handleSelectPerson = async (person) => {
               selectedPersonData.value.userProfile.selfSignature = {};
             }
 
-            // 更新用户资料
-            selectedPersonData.value.userProfile.nick = userProfile.nick;
-            selectedPersonData.value.userProfile.selfSignature.gender =
-              userProfile.gender;
-            selectedPersonData.value.userProfile.selfSignature.age =
-              computeAgeFromYYYYMMDD(userProfile.birthday);
+            // 更新 IM 用户资料
+            if (userProfile) {
+              selectedPersonData.value.userProfile.nick = userProfile.nick;
+              selectedPersonData.value.userProfile.selfSignature.gender =
+                userProfile.gender;
+              selectedPersonData.value.userProfile.selfSignature.age =
+                computeAgeFromYYYYMMDD(userProfile.birthday);
+            }
+
+            // 更新业务客户信息（手机号等）
+            if (customerInfo) {
+              selectedPersonData.value.userProfile.phone = customerInfo.phone || customerInfo.mobile || '';
+            }
           }
         } catch (error) {
           console.error("获取用户资料失败:", error);
@@ -889,7 +912,7 @@ const sendMessage = async () => {
             hour: "2-digit",
             minute: "2-digit",
           });
-          
+
           messages.value[index].status = "success";
           messages.value[index].timestamp = serverTimestamp;
           messages.value[index].time = serverTimeStr;
@@ -978,7 +1001,7 @@ const sendQuickReply = async (content) => {
         hour: "2-digit",
         minute: "2-digit",
       });
-      
+
       messages.value[index].status = "success";
       messages.value[index].timestamp = serverTimestamp;
       messages.value[index].time = serverTimeStr;
@@ -1197,13 +1220,13 @@ const handleImageUpload = async (file) => {
         hour: "2-digit",
         minute: "2-digit",
       });
-      
+
       messages.value[idx].msgID = imResponse.data.message.ID;
       messages.value[idx].message = imResponse.data.message;
       messages.value[idx].status = "success";
       messages.value[idx].timestamp = serverTimestamp;
       messages.value[idx].time = serverTimeStr;
-      
+
       // 更新 imageInfo 的真实 url
       if (imResponse.data.message.payload?.imageInfoArray?.length > 0) {
         const [thumbnailImage, originalImage] =
@@ -1648,8 +1671,74 @@ const loadMoreMessages = async () => {
 };
 
 // 在组件挂载时初始化
-onMounted(() => {
-  // ... 其他现有代码 ...
+onMounted(async () => {
+  // 处理路由参数，自动选中对应会话
+  const targetConversationID = route.query.conversationID;
+  if (targetConversationID) {
+    console.log("目标会话ID:", targetConversationID);
+
+    // 先尝试从会话列表中查找
+    const list = conversationList.value;
+    let targetConversation = list?.find(
+      (item) => String(item.userProfile?.userID) === String(targetConversationID)
+    );
+
+    if (targetConversation) {
+      console.log("在会话列表中找到目标会话");
+      handleSelectPerson(targetConversation);
+    } else {
+      // 会话列表中没有（可能被刷出500条限制），直接加载会话
+      console.log("会话列表中未找到，直接加载会话");
+      try {
+        // 获取用户资料
+        const userProfile = await imStore.getUserProfile(targetConversationID);
+        console.log("获取到用户资料:", userProfile);
+
+        // 构建会话对象
+        const conversation = {
+          conversationID: `C2C${targetConversationID}`,
+          type: 'C2C',
+          unreadCount: 0,
+          lastMessage: null,
+          userProfile: {
+            userID: targetConversationID,
+            nick: userProfile?.nick || targetConversationID,
+            avatar: userProfile?.avatar || '',
+            selfSignature: {
+              gender: userProfile?.gender || '',
+              age: userProfile?.age || null
+            }
+          }
+        };
+
+        // 设置选中的会话
+        selectedPersonData.value = conversation;
+        messages.value = [];
+        isHistoryCompleted.value = false;
+        nextReqMessageID.value = "";
+
+        // 获取历史消息
+        const conversationID = `C2C${targetConversationID}`;
+        const result = await imStore.getMessageList(conversationID);
+        console.log("获取消息结果:", result);
+
+        if (result.messages && result.messages.length > 0) {
+          messages.value = result.messages;
+          isHistoryCompleted.value = result.isCompleted;
+          nextReqMessageID.value = result.nextReqMessageID;
+          await nextTick();
+          scrollToBottomOptimized();
+        } else {
+          isHistoryCompleted.value = true;
+        }
+
+        // 清除未读数
+        await imStore.clearConversationUnreadCount(conversationID);
+      } catch (error) {
+        console.error("加载会话失败:", error);
+      }
+    }
+  }
 
   // 优化滚动事件监听器
   if (messageContainer.value) {
@@ -2245,14 +2334,14 @@ const handleListScroll = (event) => {
 
 // 监听会话列表数据变化，清理缓存
 watch(conversationList, () => {
-    // 当会话列表发生变化时，清理时间格式化缓存
-    if (timeFormatCache.size > 100) {
-        timeFormatCache.clear();
-        lastCacheTime = Date.now();
-    }
+  // 当会话列表发生变化时，清理时间格式化缓存
+  if (timeFormatCache.size > 100) {
+    timeFormatCache.clear();
+    lastCacheTime = Date.now();
+  }
 
-    // 清理未读数缓存
-    unreadCountCache = null;
+  // 清理未读数缓存
+  unreadCountCache = null;
 }, { deep: false }); // 只监听引用变化，不深度监听
 </script>
 
@@ -2264,55 +2353,36 @@ watch(conversationList, () => {
         <div class="list-header">
           <span class="header-title">会话列表</span>
         </div>
-        <div
-          class="list-content"
-          ref="listContainer"
-          @scroll="handleListScroll"
-        >
+        <div class="list-content" ref="listContainer" @scroll="handleListScroll">
           <div v-if="processedConversationList.length > 0">
-                          <!-- 虚拟滚动容器 -->
-              <div
-                v-if="shouldUseVirtualScroll"
-                class="virtual-list-container"
-                :style="{ height: listHeight + 'px' }"
-              >
-                <div
-                  v-for="conversation in visibleConversationList"
-                  :key="conversation._renderKey"
-                  class="conversation-item"
-                  :class="{
-                    active:
-                      selectedPersonData?.userProfile.userID ===
-                      conversation.userProfile.userID,
-                    pinned: conversation.isPinned,
-                  }"
-                  :style="{
-                    transform: `translateY(${conversation._offsetTop}px)`,
-                    position: 'absolute',
-                    width: '100%',
-                    height: ITEM_HEIGHT + 'px',
-                  }"
-                  @click="handleSelectPerson(conversation)"
-                >
-                  <div class="avatar">
-                    <img :src="conversation.userProfile.avatar" alt="avatar" />
-                  </div>
-                  <div class="info">
-                    <div class="name-time">
-                      <span class="name mr-auto">{{
-                        conversation.displayName
-                      }}</span>
-                      <span class="topTime mr-2" v-if="conversation.isPinned"
-                        >置顶</span
-                      >
-                      <span class="time">{{ conversation.timeDisplay }}</span>
-                      <el-dropdown
-                        trigger="click"
-                        @command="
-                          (command) =>
-                            handleCommand(command, conversation, $event)
-                        "
-                      >
+            <!-- 虚拟滚动容器 -->
+            <div v-if="shouldUseVirtualScroll" class="virtual-list-container" :style="{ height: listHeight + 'px' }">
+              <div v-for="conversation in visibleConversationList" :key="conversation._renderKey"
+                class="conversation-item" :class="{
+                  active:
+                    selectedPersonData?.userProfile.userID ===
+                    conversation.userProfile.userID,
+                  pinned: conversation.isPinned,
+                }" :style="{
+                  transform: `translateY(${conversation._offsetTop}px)`,
+                  position: 'absolute',
+                  width: '100%',
+                  height: ITEM_HEIGHT + 'px',
+                }" @click="handleSelectPerson(conversation)">
+                <div class="avatar">
+                  <img :src="conversation.userProfile.avatar" alt="avatar" />
+                </div>
+                <div class="info">
+                  <div class="name-time">
+                    <span class="name mr-auto">{{
+                      conversation.displayName
+                    }}</span>
+                    <span class="topTime mr-2" v-if="conversation.isPinned">置顶</span>
+                    <span class="time">{{ conversation.timeDisplay }}</span>
+                    <el-dropdown trigger="click" @command="
+                      (command) =>
+                        handleCommand(command, conversation, $event)
+                    ">
                       <div class="more-button" @click.stop>
                         <el-icon>
                           <More />
@@ -2336,49 +2406,35 @@ watch(conversationList, () => {
                     <span class="email">{{
                       conversation.lastMessageText
                     }}</span>
-                    <el-badge
-                      v-if="conversation.unreadCount"
-                      :value="conversation.unreadCount"
-                      class="unread-badge"
-                    />
+                    <el-badge v-if="conversation.unreadCount" :value="conversation.unreadCount" class="unread-badge" />
                   </div>
                 </div>
               </div>
             </div>
 
-                          <!-- 普通列表渲染（会话数量较少时） -->
-              <div v-else>
-                <div
-                  v-for="conversation in processedConversationList"
-                  :key="conversation._renderKey"
-                                   class="conversation-item"
-                   :class="{
-                     active:
-                       selectedPersonData?.userProfile.userID ===
-                       conversation.userProfile.userID,
-                     pinned: conversation.isPinned,
-                   }"
-                   @click="handleSelectPerson(conversation)"
-                >
-                  <div class="avatar">
-                    <img :src="conversation.userProfile.avatar" alt="avatar" />
-                  </div>
-                  <div class="info">
-                    <div class="name-time">
-                      <span class="name mr-auto">{{
-                        conversation.displayName
-                      }}</span>
-                      <span class="topTime mr-2" v-if="conversation.isPinned"
-                        >置顶</span
-                      >
-                      <span class="time">{{ conversation.timeDisplay }}</span>
-                      <el-dropdown
-                        trigger="click"
-                        @command="
-                          (command) =>
-                            handleCommand(command, conversation, $event)
-                        "
-                      >
+            <!-- 普通列表渲染（会话数量较少时） -->
+            <div v-else>
+              <div v-for="conversation in processedConversationList" :key="conversation._renderKey"
+                class="conversation-item" :class="{
+                  active:
+                    selectedPersonData?.userProfile.userID ===
+                    conversation.userProfile.userID,
+                  pinned: conversation.isPinned,
+                }" @click="handleSelectPerson(conversation)">
+                <div class="avatar">
+                  <img :src="conversation.userProfile.avatar" alt="avatar" />
+                </div>
+                <div class="info">
+                  <div class="name-time">
+                    <span class="name mr-auto">{{
+                      conversation.displayName
+                    }}</span>
+                    <span class="topTime mr-2" v-if="conversation.isPinned">置顶</span>
+                    <span class="time">{{ conversation.timeDisplay }}</span>
+                    <el-dropdown trigger="click" @command="
+                      (command) =>
+                        handleCommand(command, conversation, $event)
+                    ">
                       <div class="more-button" @click.stop>
                         <el-icon>
                           <More />
@@ -2402,11 +2458,7 @@ watch(conversationList, () => {
                     <span class="email">{{
                       conversation.lastMessageText
                     }}</span>
-                    <el-badge
-                      v-if="conversation.unreadCount"
-                      :value="conversation.unreadCount"
-                      class="unread-badge"
-                    />
+                    <el-badge v-if="conversation.unreadCount" :value="conversation.unreadCount" class="unread-badge" />
                   </div>
                 </div>
               </div>
@@ -2429,16 +2481,12 @@ watch(conversationList, () => {
                 {{ selectedPersonData.userProfile.nick }}
               </div>
               <div class="header-meta">
-                <span
-                  v-if="selectedPersonData.userProfile.selfSignature.gender"
-                  >{{
-                    selectedPersonData.userProfile.selfSignature.gender
-                  }}</span
-                >
-                <span v-if="selectedPersonData.userProfile.selfSignature.age"
-                  >·
-                  {{ selectedPersonData.userProfile.selfSignature.age }}岁</span
-                >
+                <!-- <span v-if="selectedPersonData.userProfile.selfSignature?.gender">{{
+                  selectedPersonData.userProfile.selfSignature.gender
+                }}</span> -->
+                <!-- <span v-if="selectedPersonData.userProfile.selfSignature?.age">·
+                  {{ selectedPersonData.userProfile.selfSignature.age }}岁</span> -->
+                <span v-if="selectedPersonData.userProfile.phone">{{ selectedPersonData.userProfile.phone }}</span>
               </div>
             </div>
           </div>
@@ -2454,11 +2502,7 @@ watch(conversationList, () => {
         <!-- 聊天内容 -->
 
         <div class="chat-container" :class="{ dragging: isDragging }">
-          <div
-            class="chat-messages"
-            ref="messageContainer"
-            @scroll="handleScroll"
-          >
+          <div class="chat-messages" ref="messageContainer" @scroll="handleScroll">
             <template v-if="selectedPersonData">
               <!-- 加载更多按钮 -->
               <!-- <div
@@ -2483,10 +2527,7 @@ watch(conversationList, () => {
               </div>
 
               <!-- 消息列表 -->
-              <template
-                v-for="(message, index) in messagesWithDateSeparator"
-                :key="index"
-              >
+              <template v-for="(message, index) in messagesWithDateSeparator" :key="index">
                 <!-- 日期分隔线 -->
                 <div v-if="message.isDateSeparator" class="date-separator">
                   <div class="date-line"></div>
@@ -2494,93 +2535,46 @@ watch(conversationList, () => {
                   <div class="date-line"></div>
                 </div>
                 <!-- 正常消息 -->
-                <div
-                  v-else
-                  :class="[
-                    'message-item',
-                    message.isMe ? 'message-right' : 'message-left',
-                  ]"
-                  :data-msg-id="message.msgID"
-                  :data-need-read-receipt="message.needReadReceipt"
-                  :data-is-peer-read="message.isPeerRead"
-                >
-                  <el-avatar
-                    :size="32"
-                    :src="message.avatar"
-                    class="message-avatar"
-                  />
+                <div v-else :class="[
+                  'message-item',
+                  message.isMe ? 'message-right' : 'message-left',
+                ]" :data-msg-id="message.msgID" :data-need-read-receipt="message.needReadReceipt"
+                  :data-is-peer-read="message.isPeerRead">
+                  <el-avatar :size="32" :src="message.avatar" class="message-avatar" />
                   <div class="message-content">
                     <div class="message-info">
                       <span class="sender-name">{{ message.sender }}</span>
                       <span class="message-time">{{ message.time }}</span>
-                      <span
-                        class="message-status status-sending"
-                        v-if="message.status === 'sending'"
-                        >发送中</span
-                      >
-                      <span
-                        class="message-status status-failed"
-                        v-else-if="message.status === 'failed'"
-                        >发送失败</span
-                      >
-                      <span
-                        class="message-status status-sent"
-                        v-else-if="message.isMe"
-                        >已发送</span
-                      >
+                      <span class="message-status status-sending" v-if="message.status === 'sending'">发送中</span>
+                      <span class="message-status status-failed" v-else-if="message.status === 'failed'">发送失败</span>
+                      <span class="message-status status-sent" v-else-if="message.isMe">已发送</span>
                     </div>
                     <!-- 根据消息类型显示不同内容 -->
                     <div class="message-text">
                       <!-- 文本消息 -->
-                      <template
-                        v-if="
-                          !message.messageType || message.messageType === 'text'
-                        "
-                      >
-                        <div
-                          class="text-content"
-                          v-html="message.content.replace(/\n/g, '<br>')"
-                        ></div>
+                      <template v-if="
+                        !message.messageType || message.messageType === 'text'
+                      ">
+                        <div class="text-content" v-html="message.content.replace(/\n/g, '<br>')"></div>
                       </template>
 
                       <!-- 图片消息 -->
-                      <template
-                        v-else-if="
-                          message.messageType === 'image' && message.imageInfo
-                        "
-                      >
+                      <template v-else-if="
+                        message.messageType === 'image' && message.imageInfo
+                      ">
                         <div class="image-message">
-                          <el-image
-                            class="message-image"
-                            :src="
-                              message.imageInfo.localThumbnailUrl ||
-                              message.imageInfo.mediumImageUrl
-                            "
-                            hide-on-click-modal
-                            :preview-src-list="[
+                          <el-image class="message-image" :src="message.imageInfo.localThumbnailUrl ||
+                            message.imageInfo.mediumImageUrl
+                            " hide-on-click-modal :preview-src-list="[
                               message.imageInfo.originalImageUrl,
-                            ]"
-                            :initial-index="0"
-                            :preview-teleported="true"
-                            fit="contain"
-                            draggable="true"
-                          />
-                          <div
-                            class="loading-overlay"
-                            v-if="message.status === 'sending'"
-                          >
+                            ]" :initial-index="0" :preview-teleported="true" fit="contain" draggable="true" />
+                          <div class="loading-overlay" v-if="message.status === 'sending'">
                             <el-icon class="loading-icon">
                               <Loading />
                             </el-icon>
                           </div>
-                          <div
-                            class="failed-overlay"
-                            v-if="message.status === 'failed'"
-                          >
-                            <el-icon
-                              class="failed-icon"
-                              @click="() => resendMessage(message)"
-                            >
+                          <div class="failed-overlay" v-if="message.status === 'failed'">
+                            <el-icon class="failed-icon" @click="() => resendMessage(message)">
                               <WarningFilled />
                             </el-icon>
                           </div>
@@ -2588,11 +2582,9 @@ watch(conversationList, () => {
                       </template>
 
                       <!-- 联系方式卡片消息 -->
-                      <template
-                        v-else-if="
-                          message.messageType === 'contactCard' && message.contactCardInfo
-                        "
-                      >
+                      <template v-else-if="
+                        message.messageType === 'contactCard' && message.contactCardInfo
+                      ">
                         <div class="contact-card-message">
                           <div class="card-header">
                             <div class="card-info">
@@ -2604,15 +2596,9 @@ watch(conversationList, () => {
                             <span class="contact-label">联系方式：</span>
                             <span class="contact-value">{{ message.contactCardInfo.contact }}</span>
                           </div>
-                          <el-image
-                            v-if="message.contactCardInfo.imageUrl"
-                            :src="message.contactCardInfo.imageUrl"
-                            class="card-qrcode"
-                            fit="contain"
-                            :preview-src-list="[message.contactCardInfo.imageUrl]"
-                            :initial-index="0"
-                            :preview-teleported="true"
-                          />
+                          <el-image v-if="message.contactCardInfo.imageUrl" :src="message.contactCardInfo.imageUrl"
+                            class="card-qrcode" fit="contain" :preview-src-list="[message.contactCardInfo.imageUrl]"
+                            :initial-index="0" :preview-teleported="true" />
                           <div class="card-description" v-if="message.contactCardInfo.description">
                             {{ message.contactCardInfo.description }}
                           </div>
@@ -2625,24 +2611,16 @@ watch(conversationList, () => {
                       </template>
                     </div>
 
-                    <span
-                      class="isRead"
-                      v-if="
-                        message.isMe &&
-                        message.isPeerRead &&
-                        message.needReadReceipt
-                      "
-                      >已读</span
-                    >
-                    <span
-                      class="noRead"
-                      v-else-if="
-                        message.isMe &&
-                        !message.isPeerRead &&
-                        message.needReadReceipt
-                      "
-                      >未读</span
-                    >
+                    <span class="isRead" v-if="
+                      message.isMe &&
+                      message.isPeerRead &&
+                      message.needReadReceipt
+                    ">已读</span>
+                    <span class="noRead" v-else-if="
+                      message.isMe &&
+                      !message.isPeerRead &&
+                      message.needReadReceipt
+                    ">未读</span>
                   </div>
                 </div>
               </template>
@@ -2655,35 +2633,21 @@ watch(conversationList, () => {
           <div class="connect-box" v-if="selectedPersonData">
             <div class="connect-top">
               <div>
-                <div
-                  class="upload-file"
-                  style="position: relative; display: inline-block"
-                >
-                  <input
-                    type="file"
-                    id="image-upload"
-                    accept="image/*"
-                    class="file-input"
-                    style="
+                <div class="upload-file" style="position: relative; display: inline-block">
+                  <input type="file" id="image-upload" accept="image/*" class="file-input" style="
                       position: absolute;
                       left: 0;
                       top: 0;
                       opacity: 0;
                       z-index: 2;
                       cursor: pointer;
-                    "
-                    @change="handleFileSelect"
-                    @click="(e) => (e.target.value = '')"
-                  />
-                  <img
-                    :src="picture"
-                    style="
+                    " @change="handleFileSelect" @click="(e) => (e.target.value = '')" />
+                  <img :src="picture" style="
                       width: 20px;
                       height: 20px;
                       z-index: 1;
                       cursor: pointer;
-                    "
-                    @click="
+                    " @click="
                       () => {
                         const input = document.getElementById('image-upload');
                         if (input) {
@@ -2691,16 +2655,9 @@ watch(conversationList, () => {
                           input.click();
                         }
                       }
-                    "
-                    alt="上传图片"
-                  />
+                    " alt="上传图片" />
                 </div>
-                <el-popover
-                  v-model:visible="showQuickReplyEdit"
-                  placement="top-start"
-                  :width="300"
-                  trigger="click"
-                >
+                <el-popover v-model:visible="showQuickReplyEdit" placement="top-start" :width="300" trigger="click">
                   <template #reference>
                     <img :src="phrases" class="connect-icon" />
                   </template>
@@ -2709,36 +2666,18 @@ watch(conversationList, () => {
                       <div class="quick-reply-header">
                         <span>常用语管理</span>
                       </div>
-                      <div
-                        class="quick-reply-list"
-                        v-if="quickReplies.length > 0"
-                      >
-                        <div
-                          v-for="(reply, index) in quickReplies"
-                          :key="index"
-                          class="quick-reply-item"
-                        >
-                          <div
-                            class="quick-reply-content"
-                            @click="useQuickReply(reply)"
-                          >
+                      <div class="quick-reply-list" v-if="quickReplies.length > 0">
+                        <div v-for="(reply, index) in quickReplies" :key="index" class="quick-reply-item">
+                          <div class="quick-reply-content" @click="useQuickReply(reply)">
                             {{ reply.content }}
                           </div>
                           <div class="quick-reply-actions">
-                            <el-button
-                              type="primary"
-                              link
-                              @click="editQuickReply(reply)"
-                            >
+                            <el-button type="primary" link @click="editQuickReply(reply)">
                               <el-icon>
                                 <Edit />
                               </el-icon>
                             </el-button>
-                            <el-button
-                              type="danger"
-                              link
-                              @click="deleteQuickReply(reply)"
-                            >
+                            <el-button type="danger" link @click="deleteQuickReply(reply)">
                               <el-icon>
                                 <Delete />
                               </el-icon>
@@ -2747,29 +2686,12 @@ watch(conversationList, () => {
                         </div>
                       </div>
 
-                      <el-empty
-                        description="暂无常用语，请添加"
-                        v-else
-                        class="quick-reply-empty"
-                      />
+                      <el-empty description="暂无常用语，请添加" v-else class="quick-reply-empty" />
                       <div class="quick-reply-input">
-                        <el-input
-                          type="textarea"
-                          v-model="newQuickReply"
-                          maxlength="100"
-                          :placeholder="
-                            editingIndex === -1 ? '添加新常用语' : '编辑常用语'
-                          "
-                          :autosize="{ minRows: 3, maxRows: 3 }"
-                          resize="none"
-                          @keyup.enter="addQuickReply"
-                        />
+                        <el-input type="textarea" v-model="newQuickReply" maxlength="100" :placeholder="editingIndex === -1 ? '添加新常用语' : '编辑常用语'
+                          " :autosize="{ minRows: 3, maxRows: 3 }" resize="none" @keyup.enter="addQuickReply" />
                         <div class="input-footer">
-                          <el-button
-                            type="primary"
-                            @click="addQuickReply"
-                            :disabled="!newQuickReply.trim()"
-                          >
+                          <el-button type="primary" @click="addQuickReply" :disabled="!newQuickReply.trim()">
                             {{ editingIndex === -1 ? "添加" : "保存" }}
                           </el-button>
                         </div>
@@ -2779,16 +2701,8 @@ watch(conversationList, () => {
                 </el-popover>
               </div>
             </div>
-            <div
-              ref="messageInput"
-              contenteditable="true"
-              class="message-input"
-              placeholder="请输入消息..."
-              @paste="handlePaste"
-              @keydown="handleKeyDown"
-              @input="handleInput"
-              @drop.prevent
-            ></div>
+            <div ref="messageInput" contenteditable="true" class="message-input" placeholder="请输入消息..."
+              @paste="handlePaste" @keydown="handleKeyDown" @input="handleInput" @drop.prevent></div>
             <div class="bottom-box">
               <div class="enter-box">按Enter键发送</div>
               <div class="send-btn" @click="sendMessage()">发送</div>
@@ -2890,24 +2804,24 @@ watch(conversationList, () => {
     height: calc(100% - 80px);
     position: relative;
 
-            &::-webkit-scrollbar {
-            width: 12px;
-        }
+    &::-webkit-scrollbar {
+      width: 12px;
+    }
 
-        &::-webkit-scrollbar-thumb {
-            background: var(--border-color);
-            border-radius: 4px;
-            transition: background-color 0.3s ease;
-            
-            &:hover {
-                background: var(--el-text-color-secondary);
-            }
-        }
+    &::-webkit-scrollbar-thumb {
+      background: var(--border-color);
+      border-radius: 4px;
+      transition: background-color 0.3s ease;
 
-        &::-webkit-scrollbar-track {
-            background: transparent;
-            border-radius: 4px;
-        }
+      &:hover {
+        background: var(--el-text-color-secondary);
+      }
+    }
+
+    &::-webkit-scrollbar-track {
+      background: transparent;
+      border-radius: 4px;
+    }
 
     .virtual-list-container {
       position: relative;
@@ -3411,7 +3325,7 @@ watch(conversationList, () => {
     padding-bottom: 12px;
     border-bottom: 1px solid var(--el-border-color-lighter);
 
-    > div:first-child {
+    >div:first-child {
       display: flex;
       gap: 12px;
       align-items: center;
@@ -3778,7 +3692,7 @@ watch(conversationList, () => {
     display: block;
     border-radius: 4px;
     cursor: pointer;
-    
+
     :deep(.el-image__inner) {
       border-radius: 4px;
     }
@@ -3879,11 +3793,9 @@ watch(conversationList, () => {
       top: 5px; // 调整以适应新的高度
       bottom: 5px; // 调整以适应新的高度
       width: 2px; // 减小宽度
-      background: linear-gradient(
-        to bottom,
-        var(--el-color-primary),
-        var(--el-color-primary-light-3)
-      );
+      background: linear-gradient(to bottom,
+          var(--el-color-primary),
+          var(--el-color-primary-light-3));
       border-radius: 0 1px 1px 0; // 微调圆角
     }
 

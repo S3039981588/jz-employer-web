@@ -46,3 +46,9 @@ export async function deletePhrase(id) {
   const res = await request.Post("/delete-phrase", { id });
   return res;
 }
+
+// 获取客户信息（手机号等）
+export async function getCustomerInfo(customerImAccount) {
+  const res = await request.Get("/get-customer-info", { params: { customerImAccount } });
+  return res;
+}

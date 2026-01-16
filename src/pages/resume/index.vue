@@ -142,31 +142,24 @@ const handleBatchAction = async (type) => {
 };
 
 const handleChat = async (row) => {
-  const customData = {
-    company_name: company_name.value,
-    gender: row.applicant.gender,
-    age: row.applicant.birthday,
-    job_title: row.job.title,
-    job_salary: row.job.salary,
-    job_id: row.job.id,
-    application_id: row.id,
-  };
-  const conversationID = `C2C${row.im_id}`;
-  imStore.setCurrentConversation(conversationID);
-  const messageList = await imStore.getMessageList();
-
-  if (messageList.length === 0) {
-    await imStore.sendInformation(
-      conversationID,
-      "您好，我是招聘负责人，请问您对我们的职位感兴趣吗？"
-    );
-    // await imStore.setConversationCustomData(customData);
+  if (!row.im_id) {
+    ElMessage.warning("该用户暂无IM账号，无法发起会话");
+    return;
   }
-  await imStore.setConversationCustomData(customData);
 
-  router.push({
-    path: "/im",
-  });
+  try {
+    const conversationID = `C2C${row.im_id}`;
+    await imStore.setCurrentConversation(conversationID);
+
+    // 跳转到沟通中心
+    router.push({
+      path: "/im",
+      query: { conversationID: row.im_id }
+    });
+  } catch (error) {
+    console.error("发起会话失败:", error);
+    ElMessage.error("发起会话失败，请稍后重试");
+  }
 };
 
 // 处理操作按钮点击
@@ -308,13 +301,13 @@ async function getResumesList() {
     console.log("params", urlParams.toString());
     const res = await getResumesListAPI(urlParams);
     selectedRows.value = [];
-    
+
     // 转换后端数据格式为组件期望的格式
     tableData.value = (res.data.list || []).map(item => ({
       id: item.id,
       status: item.status, // 保持后端原有状态
       created_time: item.createTime,
-      im_id: item.customerId, // IM ID 使用客户ID
+      im_id: item.customerImAccount, // IM ID 使用 customerImAccount 字段
       applicant: {
         name: item.username,
         phone: item.customerMobile,
@@ -330,7 +323,7 @@ async function getResumesList() {
       },
       reject_reason: item.reason
     }));
-    
+
     pagination.total = res.data.total;
   } catch (error) {
     console.log(error);

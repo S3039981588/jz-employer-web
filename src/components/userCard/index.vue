@@ -45,15 +45,9 @@
 
       <el-table-column label="操作" width="340" fixed="right">
         <template #default="{ row }">
-          <!-- <el-button type="primary" link @click="handleAction('chat', row)">
-            在线联系
-          </el-button> -->
-          <!-- <el-button 
-            class="custom-btn contact-btn" 
-            @click="handleAction('contact', row)"
-          >
-            联系方式
-          </el-button> -->
+          <el-button class="custom-btn chat-btn" @click="handleAction('chat', row)" v-if="row.im_id">
+            发起会话
+          </el-button>
           <el-button class="custom-btn accept-btn" @click="handleAction('accept', row)" v-if="row.status === 'pending' || row.status === 'auditing'">
             合适
           </el-button>
@@ -170,6 +164,11 @@ const handleAction = (action, row) => {
   }
 
   &.contact-btn {
+    background-color: #E6F3FF;
+    color: #2F54EB;
+  }
+
+  &.chat-btn {
     background-color: #E6F3FF;
     color: #2F54EB;
   }
