@@ -15,11 +15,12 @@ import { storeToRefs } from "pinia";
 import TencentCloudChat from "@tencentcloud/chat";
 import { getPhrases, addPhrase, editPhrase, deletePhrase, getCustomerInfo } from "@/api/im";
 import { ElMessage, ElMessageBox } from "element-plus";
-import { Star, More, Check } from "@element-plus/icons-vue";
+import { Star, More, Check, Edit } from "@element-plus/icons-vue";
 import { useMessageObserver } from "@/composables/useMessageObserver";
 import { useConversation } from "@/composables/useConversation";
 import { useImageLoader } from "@/composables/useImageLoader";
 import { useScroll } from "@/composables/useScroll";
+import QualityMarkDialog from "@/components/QualityMarkDialog.vue";
 
 import picture from "@/assets/icon/picture.png";
 import phrases from "@/assets/icon/phrases.png";
@@ -1788,6 +1789,25 @@ const showQuickReplyEdit = ref(false);
 const newQuickReply = ref("");
 const editingIndex = ref(-1);
 
+// 质量标记相关
+const showQualityMarkDialog = ref(false);
+
+// 打开质量标记对话框
+const openQualityMarkDialog = () => {
+  if (!selectedPersonData.value?.userProfile?.userID) {
+    ElMessage.warning('请先选择一个会话');
+    return;
+  }
+  showQualityMarkDialog.value = true;
+};
+
+// 处理质量标记确认
+const handleQualityMarkConfirm = (data) => {
+  console.log('质量标记成功:', data);
+  // 接口调用已在子组件中完成，这里可以做一些额外的处理
+  // 例如：刷新会话列表、更新UI等
+};
+
 // 获取常用语列表
 const getPhrasesList = async () => {
   const res = await getPhrases();
@@ -2704,13 +2724,33 @@ watch(conversationList, () => {
             <div ref="messageInput" contenteditable="true" class="message-input" placeholder="请输入消息..."
               @paste="handlePaste" @keydown="handleKeyDown" @input="handleInput" @drop.prevent></div>
             <div class="bottom-box">
-              <div class="enter-box">按Enter键发送</div>
-              <div class="send-btn" @click="sendMessage()">发送</div>
+              <div class="left-actions">
+                <el-button 
+                  type="primary" 
+                  link 
+                  @click="openQualityMarkDialog"
+                  class="quality-mark-btn"
+                >
+                  <el-icon><Edit /></el-icon>
+                  质量标记
+                </el-button>
+              </div>
+              <div class="right-actions">
+                <div class="enter-box">按Enter键发送</div>
+                <div class="send-btn" @click="sendMessage()">发送</div>
+              </div>
             </div>
           </div>
         </div>
       </div>
     </div>
+
+    <!-- 质量标记对话框 -->
+    <QualityMarkDialog 
+      v-model="showQualityMarkDialog"
+      :user-id="selectedPersonData?.userProfile?.userID"
+      @confirm="handleQualityMarkConfirm"
+    />
   </div>
 </template>
 
@@ -3420,6 +3460,28 @@ watch(conversationList, () => {
   display: flex;
   justify-content: space-between;
   align-items: center;
+
+  .left-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+
+    .quality-mark-btn {
+      font-size: var(--el-font-size-base);
+      padding: 8px 12px;
+      
+      @media (max-width: 1440px) {
+        font-size: var(--el-font-size-small);
+        padding: 6px 10px;
+      }
+    }
+  }
+
+  .right-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
 
   .enter-box {
     color: var(--el-text-color-secondary);

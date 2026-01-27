@@ -52,3 +52,21 @@ export async function getCustomerInfo(customerImAccount) {
   const res = await request.Get("/get-customer-info", { params: { customerImAccount } });
   return res;
 }
+
+// 获取质量标记按钮列表
+export async function getQualityMarkList() {
+  const res = await request.Get("/simple-list", { params: { type: 'quality_mark' } });
+  return res;
+}
+
+// 获取客户的职位订单列表
+export async function getCustomerOrderList(customerImAccount) {
+  const res = await request.Get("/customer-order-list", { params: { customerImAccount } });
+  return res;
+}
+
+// 提交质量标记
+export async function submitQualityMark(data) {
+  const res = await request.Post("/order-mark", data);
+  return res;
+}
