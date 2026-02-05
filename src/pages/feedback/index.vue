@@ -6,7 +6,7 @@ import { uploadImageAPI } from '@/api/upload'
 
 const feedbackForm = reactive({
   content: '',
-  contactType: '微信号',
+  contactType: '微信',
   contactContentEnc: '',
   mobileEnc: '',
   photoList: []
@@ -106,10 +106,10 @@ const handleUpload = async (uploadFile) => {
 }
 
 const contactTypes = [
-  { label: 'QQ号', value: 'QQ号' },
-  { label: '微信号', value: '微信号' },
-  { label: 'QQ群号', value: 'QQ群号' },
-  { label: '公众号', value: '公众号' }
+  { label: 'QQ号', value: 'QQ' },
+  { label: '微信号', value: '微信' },
+  { label: 'QQ群号', value: 'QQ群' },
+  { label: '公众号', value: '微信公众号' }
 ]
 </script>
 
