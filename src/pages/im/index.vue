@@ -13,7 +13,7 @@ import { useIMStore } from "@/stores/im";
 import { useAppStore } from "@/stores/appStore";
 import { storeToRefs } from "pinia";
 import TencentCloudChat from "@tencentcloud/chat";
-import { getPhrases, addPhrase, editPhrase, deletePhrase, getCustomerInfo } from "@/api/im";
+import { getPhrases, addPhrase, editPhrase, deletePhrase, getCustomerInfo, getCustomerOrderList } from "@/api/im";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { Star, More, Check, Edit } from "@element-plus/icons-vue";
 import { useMessageObserver } from "@/composables/useMessageObserver";
@@ -204,6 +204,7 @@ const handleSelectPerson = async (person) => {
     selectedPersonData.value?.userProfile?.userID ===
     conversation.userProfile.userID
   ) {
+    fetchOrderList(); // 判断是否已经标记
     return;
   }
 
@@ -337,6 +338,9 @@ const handleSelectPerson = async (person) => {
               selectedPersonData.value.userProfile.phone = customerInfo.phone || customerInfo.mobile || '';
             }
           }
+          
+          fetchOrderList(); // 判断是否已经标记
+
         } catch (error) {
           console.error("获取用户资料失败:", error);
         }
@@ -384,6 +388,7 @@ const handleSelectPerson = async (person) => {
           }
         ).catch(console.error),
       ]).catch(console.error);
+
     } catch (error) {
       console.error("选择会话失败:", error);
     }
@@ -1735,6 +1740,9 @@ onMounted(async () => {
 
         // 清除未读数
         await imStore.clearConversationUnreadCount(conversationID);
+
+        fetchOrderList(); // 获取质量标记状态
+
       } catch (error) {
         console.error("加载会话失败:", error);
       }
@@ -1791,6 +1799,32 @@ const editingIndex = ref(-1);
 
 // 质量标记相关
 const showQualityMarkDialog = ref(false);
+const qualityMarkStatus = ref('质量标记');
+// 获取职位列表
+const fetchOrderList = () => {
+  try {
+    qualityMarkStatus.value = '质量标记'
+    getCustomerOrderList(selectedPersonData.value?.userProfile?.userID)
+      .then((res) => {
+        if (res.code === 200 && res.data) {
+          if (res.data.length > 0) {
+            let has = res.data.filter(item => {
+              return !!item.qualityMark
+            })
+            if (has.length >= res.data.length) {
+              qualityMarkStatus.value = '已标记'
+            }
+          }
+        } else {
+          ElMessage.error(res.msg || '获取职位列表失败')
+        }
+      }).catch (err =>{
+        console.error('获取职位列表失败:', err)
+      });
+  } catch (error) {
+      console.error('获取职位列表失败:', error)
+  }
+}
 
 // 打开质量标记对话框
 const openQualityMarkDialog = () => {
@@ -1806,6 +1840,7 @@ const handleQualityMarkConfirm = (data) => {
   console.log('质量标记成功:', data);
   // 接口调用已在子组件中完成，这里可以做一些额外的处理
   // 例如：刷新会话列表、更新UI等
+  fetchOrderList()
 };
 
 // 获取常用语列表
@@ -2725,14 +2760,12 @@ watch(conversationList, () => {
               @paste="handlePaste" @keydown="handleKeyDown" @input="handleInput" @drop.prevent></div>
             <div class="bottom-box">
               <div class="left-actions">
-                <el-button 
-                  type="primary" 
-                  link 
-                  @click="openQualityMarkDialog"
-                  class="quality-mark-btn"
-                >
-                  <el-icon><Edit /></el-icon>
-                  质量标记
+                <el-button type="primary" link @click="openQualityMarkDialog" class="quality-mark-btn"
+                  :disabled="'已标记' == qualityMarkStatus">
+                  <el-icon>
+                    <Edit />
+                  </el-icon>
+                  {{ qualityMarkStatus }}
                 </el-button>
               </div>
               <div class="right-actions">
@@ -2746,11 +2779,8 @@ watch(conversationList, () => {
     </div>
 
     <!-- 质量标记对话框 -->
-    <QualityMarkDialog 
-      v-model="showQualityMarkDialog"
-      :user-id="selectedPersonData?.userProfile?.userID"
-      @confirm="handleQualityMarkConfirm"
-    />
+    <QualityMarkDialog v-model="showQualityMarkDialog" :user-id="selectedPersonData?.userProfile?.userID"
+      @confirm="handleQualityMarkConfirm" />
   </div>
 </template>
 
@@ -3469,7 +3499,7 @@ watch(conversationList, () => {
     .quality-mark-btn {
       font-size: var(--el-font-size-base);
       padding: 8px 12px;
-      
+
       @media (max-width: 1440px) {
         font-size: var(--el-font-size-small);
         padding: 6px 10px;
