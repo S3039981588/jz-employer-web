@@ -40,9 +40,23 @@ const ALLOWED_IMAGE_TYPES = [
   "image/webp",
 ];
 
+
+// 定义允许的视频类型
+const ALLOWED_VIDEO_TYPES = [
+  "video/mp4",
+  "video/webm",
+  "video/ogg",
+  "video/quicktime", // .mov
+];
+
 // 检查图片类型是否允许
 const isImageTypeAllowed = (file) => {
   return ALLOWED_IMAGE_TYPES.includes(file.type);
+};
+
+// 检查视频类型是否允许
+const isVideoTypeAllowed = (file) => {
+  return ALLOWED_VIDEO_TYPES.includes(file.type);
 };
 
 const quickReplies = ref([]);
@@ -137,7 +151,7 @@ const { scrollToBottom, checkIfAtBottom, isAtBottom } =
   useScroll(messageContainer);
 const { processAllMessageImages } = useImageLoader(isAtBottom, scrollToBottom);
 
-// 带图片检查的滚动到底部
+// 带图片和视频检查的滚动到底部
 const scrollToBottomWithImageCheck = () => {
   // 加载历史消息或禁止自动滚动时不执行滚动
   if (
@@ -158,24 +172,66 @@ const scrollToBottomWithImageCheck = () => {
 
     // 然后检查图片加载
     const imgs = container.querySelectorAll("img");
+    const videos = container.querySelectorAll("video");
+    const totalMedia = imgs.length + videos.length;
     if (imgs.length === 0) return; // 如果没有图片，不需要继续处理
 
-    let loadedImages = 0;
-    const totalImages = imgs.length;
+    if (totalMedia === 0) return; // 如果没有媒体元素，不需要继续处理
+
+    let loadedMedia = 0;
+
+    // 处理图片加载
 
     imgs.forEach((img) => {
       if (img.complete) {
-        loadedImages++;
+        loadedMedia++;
       } else {
         img.onload = () => {
-          loadedImages++;
-          if (loadedImages === totalImages) {
-            // 所有图片加载完成后再次滚动
+          loadedMedia++;
+          if (loadedMedia === totalMedia) {
+            // 所有媒体加载完成后再次滚动
+            scrollToBottom(false);
+          }
+        };
+        img.onerror = () => {
+          loadedMedia++;
+          if (loadedMedia === totalMedia) {
             scrollToBottom(false);
           }
         };
       }
     });
+
+    // 处理视频加载
+    videos.forEach((video) => {
+      if (video.readyState >= 2) { // HAVE_CURRENT_DATA or higher
+        loadedMedia++;
+      } else {
+        video.onloadedmetadata = () => {
+          loadedMedia++;
+          if (loadedMedia === totalMedia) {
+            // 所有媒体加载完成后再次滚动
+            scrollToBottom(false);
+          }
+        };
+        video.onerror = () => {
+          loadedMedia++;
+          if (loadedMedia === totalMedia) {
+            scrollToBottom(false);
+          }
+        };
+      }
+    });
+
+    // 如果所有媒体已经加载完成，立即滚动
+    if (loadedMedia === totalMedia) {
+      scrollToBottom(false);
+    }
+
+    // 设置超时保护，避免某些媒体加载失败导致永远不滚动
+    setTimeout(() => {
+      scrollToBottom(false);
+    }, 1000);
   });
 };
 
@@ -338,7 +394,7 @@ const handleSelectPerson = async (person) => {
               selectedPersonData.value.userProfile.phone = customerInfo.phone || customerInfo.mobile || '';
             }
           }
-          
+
           fetchOrderList(); // 判断是否已经标记
 
         } catch (error) {
@@ -1151,6 +1207,116 @@ const compressImage = async (
   });
 };
 
+
+
+// 发送视频消息
+const handleVideoUpload = async (file) => {
+  if (!file || !isVideoTypeAllowed(file)) {
+    ElMessage.error("不支持的视频格式，仅支持 MP4、WebM、OGG、MOV 格式");
+    return;
+  }
+
+  // 检查视频大小限制 (100MB)
+  const maxSize = 100 * 1024 * 1024;
+  if (file.size > maxSize) {
+    ElMessage.error("视频大小不能超过100MB");
+    return;
+  }
+
+  try {
+    // 先本地预览
+    const now = new Date();
+    const timestamp = Math.floor(now.getTime() / 1000);
+    const timeStr = now.toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+
+    const localMsgId = `local_${Date.now()}_${Math.random()}`;
+    const videoUrl = URL.createObjectURL(file);
+
+    const newMessage = {
+      conversationID: selectedPersonData.value.userProfile.userID,
+      sender: appStore.userInfo.name,
+      content: "",
+      time: timeStr,
+      isMe: true,
+      avatar: appStore.userInfo.avatar_path,
+      timestamp: timestamp,
+      status: "sending",
+      isDateSeparator: false,
+      messageType: "video",
+      msgID: localMsgId,
+      message: null,
+      needReadReceipt: true,
+      videoInfo: {
+        videoUrl: videoUrl,
+        snapshotUrl: "", // 视频封面
+      },
+    };
+
+    messages.value.push(newMessage);
+
+    // 处理消息发送后的滚动
+    handleMessageSent();
+
+    // 后台异步上传
+    const imResponse = await imStore.sendVideoMessage(
+      selectedPersonData.value.userProfile.userID,
+      file
+    );
+
+    if (!imResponse || !imResponse.data || !imResponse.data.message) {
+      ElMessage.error("发送视频消息失败，返回数据异常");
+      // 失败时更新状态
+      const idx = messages.value.findIndex((m) => m.msgID === localMsgId);
+      if (idx !== -1) messages.value[idx].status = "failed";
+      return;
+    }
+
+    // 上传成功后更新消息内容
+    const idx = messages.value.findIndex((m) => m.msgID === localMsgId);
+    if (idx !== -1) {
+      // 更新服务器返回的时间戳
+      const serverTimestamp = imResponse.data.message.time;
+      const serverDate = new Date(serverTimestamp * 1000);
+      const serverTimeStr = serverDate.toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+
+      messages.value[idx].msgID = imResponse.data.message.ID;
+      messages.value[idx].message = imResponse.data.message;
+      messages.value[idx].status = "success";
+      messages.value[idx].timestamp = serverTimestamp;
+      messages.value[idx].time = serverTimeStr;
+
+      // 更新 videoInfo 的真实 url
+      if (imResponse.data.message.payload) {
+        const payload = imResponse.data.message.payload;
+        messages.value[idx].videoInfo = {
+          videoUrl: payload.videoUrl || videoUrl,
+          snapshotUrl: payload.snapshotUrl || payload.thumbUrl || "",
+          videoSize: payload.videoSize || file.size,
+          videoSecond: payload.videoSecond || 0,
+        };
+      }
+
+      // 发送成功后，拉取消息已读状态
+      setTimeout(() => {
+        const myMessages = [imResponse.data.message];
+        if (myMessages.length > 0) {
+          pullMessageReadReceipts(myMessages);
+        }
+      }, 1000);
+    }
+  } catch (error) {
+    console.error("发送视频消息失败:", error);
+    ElMessage.error("发送视频消息失败，请重试");
+  }
+};
+
+
 // 发送图片消息
 const handleImageUpload = async (file) => {
   if (!file || !isImageTypeAllowed(file)) {
@@ -1362,6 +1528,18 @@ const handleMessageReceived = async (eventData) => {
               width: originalImage?.width || 200,
               height: originalImage?.height || 200,
               processed: true,
+            };
+          }
+          break;
+        case TencentCloudChat.TYPES.MSG_VIDEO:
+          newMessage.messageType = "video";
+          newMessage.content = "[视频]";
+          if (msg.payload) {
+            newMessage.videoInfo = {
+              videoUrl: msg.payload.videoUrl || "",
+              snapshotUrl: msg.payload.snapshotUrl || msg.payload.thumbUrl || "",
+              videoSize: msg.payload.videoSize || 0,
+              videoSecond: msg.payload.videoSecond || 0,
             };
           }
           break;
@@ -1818,11 +1996,11 @@ const fetchOrderList = () => {
         } else {
           ElMessage.error(res.msg || '获取职位列表失败')
         }
-      }).catch (err =>{
+      }).catch(err => {
         console.error('获取职位列表失败:', err)
       });
   } catch (error) {
-      console.error('获取职位列表失败:', error)
+    console.error('获取职位列表失败:', error)
   }
 }
 
@@ -2158,6 +2336,38 @@ const handleFileSelect = (event) => {
   if (input.files && input.files.length > 0) {
     console.log("选择的文件:", input.files[0]);
     handleImageUpload(input.files[0]);
+  }
+};
+
+// 处理视频文件选择
+const handleVideoSelect = (event) => {
+  if (isLoadingConversation.value) {
+    return;
+  }
+
+  console.log("视频选择器触发", event);
+  const input = event.target;
+  if (input.files && input.files.length > 0) {
+    console.log("选择的视频:", input.files[0]);
+    handleVideoUpload(input.files[0]);
+  }
+};
+
+// 触发图片上传
+const triggerImageUpload = () => {
+  const input = document.getElementById('image-upload');
+  if (input) {
+    input.value = '';
+    input.click();
+  }
+};
+
+// 触发视频上传
+const triggerVideoUpload = () => {
+  const input = document.getElementById('video-upload');
+  if (input) {
+    input.value = '';
+    input.click();
   }
 };
 
@@ -2636,6 +2846,30 @@ watch(conversationList, () => {
                         </div>
                       </template>
 
+                      <!-- 视频消息 -->
+                      <template v-else-if="
+                        message.messageType === 'video' && message.videoInfo
+                      ">
+                        <div class="video-message">
+                          <video class="message-video" :src="message.videoInfo.videoUrl"
+                            :poster="message.videoInfo.snapshotUrl" controls preload="metadata" @loadedmetadata="() => {
+                              if (!isLoadingMore && !isPrependingHistory && !preventAutoScroll) {
+                                nextTick(() => scrollToBottom(false));
+                              }
+                            }"></video>
+                          <div class="loading-overlay" v-if="message.status === 'sending'">
+                            <el-icon class="loading-icon">
+                              <Loading />
+                            </el-icon>
+                          </div>
+                          <div class="failed-overlay" v-if="message.status === 'failed'">
+                            <el-icon class="failed-icon" @click="() => resendMessage(message)">
+                              <WarningFilled />
+                            </el-icon>
+                          </div>
+                        </div>
+                      </template>
+
                       <!-- 联系方式卡片消息 -->
                       <template v-else-if="
                         message.messageType === 'contactCard' && message.contactCardInfo
@@ -2687,30 +2921,27 @@ watch(conversationList, () => {
 
           <div class="connect-box" v-if="selectedPersonData">
             <div class="connect-top">
-              <div>
-                <div class="upload-file" style="position: relative; display: inline-block">
-                  <input type="file" id="image-upload" accept="image/*" class="file-input" style="
-                      position: absolute;
-                      left: 0;
-                      top: 0;
-                      opacity: 0;
-                      z-index: 2;
-                      cursor: pointer;
-                    " @change="handleFileSelect" @click="(e) => (e.target.value = '')" />
-                  <img :src="picture" style="
-                      width: 20px;
-                      height: 20px;
-                      z-index: 1;
-                      cursor: pointer;
-                    " @click="
-                      () => {
-                        const input = document.getElementById('image-upload');
-                        if (input) {
-                          input.value = ''; // 清除input的值
-                          input.click();
-                        }
-                      }
-                    " alt="上传图片" />
+              <div class="upload-buttons">
+                <!-- 图片上传 -->
+                <div class="upload-item">
+                  <input type="file" id="image-upload" accept="image/*" class="file-input" @change="handleFileSelect"
+                    @click="(e) => (e.target.value = '')" />
+                  <div class="upload-icon-wrapper" @click="triggerImageUpload" title="发送图片">
+                    <img :src="picture" class="upload-icon" alt="上传图片" />
+                  </div>
+                </div>
+
+                <!-- 视频上传 -->
+                <div class="upload-item">
+                  <input type="file" id="video-upload" accept="video/*" class="file-input" @change="handleVideoSelect"
+                    @click="(e) => (e.target.value = '')" />
+                  <div class="upload-icon-wrapper" @click="triggerVideoUpload" title="发送视频">
+                    <svg class="upload-icon video-icon" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+                      <path
+                        d="M912 302.3L784 376V224c0-35.3-28.7-64-64-64H128c-35.3 0-64 28.7-64 64v576c0 35.3 28.7 64 64 64h592c35.3 0 64-28.7 64-64V648l128 73.7c21.3 12.3 48-3.1 48-27.6V330c0-24.6-26.7-40-48-27.7zM712 792H136V232h576v560zm176-167l-104-59.8V458.9L888 399v226z"
+                        fill="currentColor" />
+                    </svg>
+                  </div>
                 </div>
                 <el-popover v-model:visible="showQuickReplyEdit" placement="top-start" :width="300" trigger="click">
                   <template #reference>
@@ -3395,6 +3626,69 @@ watch(conversationList, () => {
     padding-bottom: 12px;
     border-bottom: 1px solid var(--el-border-color-lighter);
 
+    .upload-buttons {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .upload-item {
+      position: relative;
+
+      .file-input {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        opacity: 0;
+        cursor: pointer;
+        z-index: -1;
+      }
+
+      .upload-icon-wrapper {
+        width: 32px;
+        height: 32px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        border-radius: 6px;
+        transition: all 0.3s ease;
+        background-color: var(--el-fill-color-light);
+
+        &:hover {
+          background-color: var(--el-color-primary-light-9);
+          transform: translateY(-2px);
+          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+
+          // .upload-icon {
+          //   filter: brightness(0) saturate(100%) invert(47%) sepia(89%) saturate(1345%) hue-rotate(194deg) brightness(98%) contrast(101%);
+          // }
+
+          // .video-icon {
+          //   color: var(--el-color-primary);
+          // }
+        }
+
+        &:active {
+          transform: translateY(0);
+        }
+
+        .upload-icon {
+          width: 18px;
+          height: 18px;
+          transition: all 0.3s ease;
+          display: block;
+        }
+
+        .video-icon {
+          color: var(--el-text-color-regular);
+          transition: all 0.3s ease;
+        }
+      }
+    }
+
     >div:first-child {
       display: flex;
       gap: 12px;
@@ -3421,6 +3715,12 @@ watch(conversationList, () => {
     .connect-icon {
       width: 20px;
       height: 20px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+
+      &:hover {
+        transform: scale(1.1);
+      }
     }
   }
 }
@@ -3695,6 +3995,63 @@ watch(conversationList, () => {
       :deep(.el-image__inner) {
         max-height: 120px; // 从160px减小到120px
       }
+    }
+  }
+
+  .loading-overlay,
+  .failed-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .loading-overlay {
+    background: rgba(255, 255, 255, 0.8);
+
+    .loading-icon {
+      font-size: 24px;
+      color: var(--el-color-primary);
+    }
+  }
+
+  .failed-overlay {
+    background: rgba(0, 0, 0, 0.5);
+    cursor: pointer;
+
+    .failed-icon {
+      font-size: 24px;
+      color: var(--el-color-danger);
+    }
+  }
+}
+
+// 视频消息样式
+.video-message {
+  position: relative;
+  display: inline-block;
+  max-width: 300px;
+  border-radius: 8px;
+  overflow: hidden;
+  background-color: var(--el-fill-color-lighter);
+
+  @media (max-width: 1440px) {
+    max-width: 280px;
+  }
+
+  .message-video {
+    display: block;
+    width: 100%;
+    max-height: 300px;
+    border-radius: 8px;
+    background-color: #000;
+
+    @media (max-width: 1440px) {
+      max-height: 280px;
     }
   }
 

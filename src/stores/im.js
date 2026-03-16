@@ -21,17 +21,17 @@ export const useIMStore = defineStore(
 
     // 计算属性
     const currentMessages = computed(
-      () => messageList.value[currentConversation.value] || []
+      () => messageList.value[currentConversation.value] || [],
     );
 
     // 计算总未读数
     const totalUnreadCount = computed(() => {
       if (!Array.isArray(conversationList.value)) return 0;
-      
+
       const total = conversationList.value.reduce((sum, conversation) => {
         return sum + (conversation.unreadCount || 0);
       }, 0);
-      
+
       return total > 99 ? 99 : total;
     });
 
@@ -169,7 +169,6 @@ export const useIMStore = defineStore(
     // 发送文本消息
     async function sendTextMessage(receiver, text) {
       try {
-
         console.log(receiver, text, "receiver, text");
 
         const message = await TIMService.createTextMessage(receiver, text);
@@ -195,6 +194,21 @@ export const useIMStore = defineStore(
         return result;
       } catch (error) {
         console.error("发送图片消息失败:", error);
+        return false;
+      }
+    }
+
+    // 发送视频消息
+    async function sendVideoMessage(receiver, file) {
+      try {
+        const message = await TIMService.createVideoMessage(receiver, file);
+
+        const result = await TIMService.sendMessage(message);
+
+        console.log("发送视频消息结果:", result);
+        return result;
+      } catch (error) {
+        console.error("发送视频消息失败:", error);
         return false;
       }
     }
@@ -265,13 +279,13 @@ export const useIMStore = defineStore(
           ) {
             // 查找合适的图片版本 (默认优先选择压缩图)
             const thumbnailImage = message.payload.imageInfoArray.find(
-              (item) => item.type === 1
+              (item) => item.type === 1,
             ); // 198p压缩图
             const mediumImage = message.payload.imageInfoArray.find(
-              (item) => item.type === 2
+              (item) => item.type === 2,
             ); // 720p压缩图
             const originalImage = message.payload.imageInfoArray.find(
-              (item) => item.type === 0
+              (item) => item.type === 0,
             ); // 原图
 
             return {
@@ -300,12 +314,13 @@ export const useIMStore = defineStore(
           // 处理自定义消息
           if (message.payload?.data) {
             try {
-              const customData = typeof message.payload.data === 'string' 
-                ? JSON.parse(message.payload.data) 
-                : message.payload.data;
-              
+              const customData =
+                typeof message.payload.data === "string"
+                  ? JSON.parse(message.payload.data)
+                  : message.payload.data;
+
               // 联系方式卡片
-              if (customData.businessID === 'ContactCard') {
+              if (customData.businessID === "ContactCard") {
                 return {
                   type: "contactCard",
                   name: customData.name || "联系人",
@@ -367,7 +382,7 @@ export const useIMStore = defineStore(
         // 获取会话消息列表
         const imResponse = await TIMService.getMessages(
           targetConversationID,
-          nextReqMessageID
+          nextReqMessageID,
         );
 
         console.log("获取聊天记录成功:", imResponse.data);
@@ -409,6 +424,19 @@ export const useIMStore = defineStore(
               };
             } else {
               content = formattedContent;
+            }
+          } else if (msg.type === TencentCloudChat.TYPES.MSG_VIDEO) {
+            // 处理视频消息
+            messageType = "video";
+            content = "[视频]";
+            if (msg.payload) {
+              imageInfo = {
+                videoUrl: msg.payload.videoUrl || "",
+                snapshotUrl:
+                  msg.payload.snapshotUrl || msg.payload.thumbUrl || "",
+                videoSize: msg.payload.videoSize || 0,
+                videoSecond: msg.payload.videoSecond || 0,
+              };
             }
           } else if (msg.type === TencentCloudChat.TYPES.MSG_CUSTOM) {
             // 处理自定义消息
@@ -454,6 +482,7 @@ export const useIMStore = defineStore(
             status: msg.status,
             messageType: messageType,
             imageInfo: imageInfo,
+            videoInfo: messageType === "video" ? imageInfo : null,
             contactCardInfo: contactCardInfo,
             isDateSeparator: false,
             needReadReceipt: msg.needReadReceipt,
@@ -481,9 +510,8 @@ export const useIMStore = defineStore(
     // 清楚单个会话未读数
     async function clearConversationUnreadCount(conversationID) {
       try {
-        const result = await TIMService.clearConversationUnreadCount(
-          conversationID
-        );
+        const result =
+          await TIMService.clearConversationUnreadCount(conversationID);
         return result;
       } catch (error) {
         console.error("清除会话未读数失败:", error);
@@ -502,37 +530,47 @@ export const useIMStore = defineStore(
         console.log(sdkRes.data, "sdkRes.data");
 
         let conversations = sdkRes.data?.conversationList || sdkRes.data || [];
-        
+
         // 处理会话列表中的自定义消息显示
-        conversations = conversations.map(conversation => {
-          if (conversation.lastMessage && conversation.lastMessage.type === TencentCloudChat.TYPES.MSG_CUSTOM) {
+        conversations = conversations.map((conversation) => {
+          if (
+            conversation.lastMessage &&
+            conversation.lastMessage.type === TencentCloudChat.TYPES.MSG_CUSTOM
+          ) {
             try {
               const payload = conversation.lastMessage.payload;
               if (payload && payload.data) {
-                const customData = typeof payload.data === 'string' 
-                  ? JSON.parse(payload.data) 
-                  : payload.data;
-                
+                const customData =
+                  typeof payload.data === "string"
+                    ? JSON.parse(payload.data)
+                    : payload.data;
+
                 // 如果是联系方式卡片，使用description作为显示文本
-                if (customData.businessID === 'ContactCard' && payload.description) {
+                if (
+                  customData.businessID === "ContactCard" &&
+                  payload.description
+                ) {
                   conversation.lastMessage.messageForShow = payload.description;
                 }
               }
             } catch (error) {
-              console.error('处理会话列表自定义消息失败:', error);
+              console.error("处理会话列表自定义消息失败:", error);
             }
           }
           return conversation;
         });
-        
+
         conversationList.value = conversations;
-        if (!Array.isArray(conversationList.value) || conversationList.value.length === 0) {
-          console.warn('SDK会话列表为空或格式不正确');
+        if (
+          !Array.isArray(conversationList.value) ||
+          conversationList.value.length === 0
+        ) {
+          console.warn("SDK会话列表为空或格式不正确");
         }
-        console.log('更新后的会话列表:', conversationList.value);
+        console.log("更新后的会话列表:", conversationList.value);
         return conversationList.value;
       } catch (error) {
-        console.error('获取合并会话列表失败:', error);
+        console.error("获取合并会话列表失败:", error);
         return [];
       }
     }
@@ -560,9 +598,9 @@ export const useIMStore = defineStore(
 
     // 性别映射
     const genderMap = {
-      'Gender_Type_Male': '男',
-      'Gender_Type_Female': '女',
-      'Gender_Type_Unknown': '未知'
+      Gender_Type_Male: "男",
+      Gender_Type_Female: "女",
+      Gender_Type_Unknown: "未知",
     };
 
     // 计算年龄的函数
@@ -573,7 +611,10 @@ export const useIMStore = defineStore(
       let age = today.getFullYear() - birthDate.getFullYear();
       const monthDiff = today.getMonth() - birthDate.getMonth();
 
-      if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
+      if (
+        monthDiff < 0 ||
+        (monthDiff === 0 && today.getDate() < birthDate.getDate())
+      ) {
         age--;
       }
 
@@ -595,9 +636,9 @@ export const useIMStore = defineStore(
           return {
             userID: profile.userID,
             nick: profile.nick || profile.userID,
-            gender: genderMap[profile.gender] || '未知',
+            gender: genderMap[profile.gender] || "未知",
             age: calculateAge(profile.birthday),
-            birthday: profile.birthday
+            birthday: profile.birthday,
           };
         }
         return null;
@@ -629,6 +670,7 @@ export const useIMStore = defineStore(
       logout,
       sendTextMessage,
       sendImageMessage,
+      sendVideoMessage,
       setCurrentConversation,
       reset,
       getMessageList,
@@ -644,5 +686,5 @@ export const useIMStore = defineStore(
   },
   {
     persist: true,
-  }
+  },
 );

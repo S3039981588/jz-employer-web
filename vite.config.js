@@ -23,7 +23,7 @@ export default defineConfig({
     host: true,
     proxy: {
       "/dev-api": {
-        target: "http://39.170.98.236:52112/api",
+        target: "https://zhaopin.qingzhishe.com/api",
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/dev-api/, ""),
       },

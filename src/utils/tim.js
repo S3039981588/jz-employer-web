@@ -195,7 +195,7 @@ const TIMService = {
             userID,
             userSig,
             SDKAppID: timConfig.SDKAppID,
-          }
+          },
         );
       }
     }, 10000);
@@ -224,9 +224,9 @@ const TIMService = {
    */
   async logoutIM() {
     const status = this.getInstanceStatus();
-    console.log(status, '退出登录检测状态');
+    console.log(status, "退出登录检测状态");
     if (!status.isReady || !status.loginState.isLogin) {
-      console.warn('SDK未就绪或未登录，无需登出');
+      console.warn("SDK未就绪或未登录，无需登出");
       return;
     }
     const tim = getTIM();
@@ -278,6 +278,21 @@ const TIMService = {
   },
 
   /**
+   * 创建视频消息
+   */
+  async createVideoMessage(conversationID, file) {
+    await waitForReady();
+    const tim = getTIM();
+    const message = tim.createVideoMessage({
+      to: conversationID,
+      conversationType: TIM.TYPES.CONV_C2C,
+      payload: { file },
+      needReadReceipt: true,
+    });
+    return message;
+  },
+
+  /**
    * 发送消息
    */
   async sendMessage(message) {
@@ -314,7 +329,11 @@ const TIMService = {
       return result;
     } catch (error) {
       console.error("TIM: 清除会话未读计数失败", error);
-      return { code: error.code || -1, data: null, message: error.message || "清除会话未读计数失败" };
+      return {
+        code: error.code || -1,
+        data: null,
+        message: error.message || "清除会话未读计数失败",
+      };
     }
   },
   /**
@@ -337,7 +356,11 @@ const TIMService = {
       const tim = getTIM();
 
       // 添加安全检查
-      if (!messageObjects || !Array.isArray(messageObjects) || messageObjects.length === 0) {
+      if (
+        !messageObjects ||
+        !Array.isArray(messageObjects) ||
+        messageObjects.length === 0
+      ) {
         console.warn("TIM: 无效的消息对象列表，无法发送已读回执");
         return { code: -1, data: null, message: "无效的消息对象列表" };
       }
@@ -345,7 +368,11 @@ const TIMService = {
       return tim.sendMessageReadReceipt(messageObjects);
     } catch (error) {
       console.error("TIM: 发送消息已读回执失败", error);
-      return { code: error.code || -1, data: null, message: error.message || "发送已读回执失败" };
+      return {
+        code: error.code || -1,
+        data: null,
+        message: error.message || "发送已读回执失败",
+      };
     }
   },
   /**
@@ -365,18 +392,30 @@ const TIMService = {
       const tim = getTIM();
 
       // 添加安全检查
-      if (!userIDList || !Array.isArray(userIDList) || userIDList.length === 0) {
+      if (
+        !userIDList ||
+        !Array.isArray(userIDList) ||
+        userIDList.length === 0
+      ) {
         console.warn("TIM: 无效的用户ID列表");
         return { code: -1, data: null, message: "无效的用户ID列表" };
       }
 
       return tim.getUserProfile({
         userIDList,
-        tagList: ['Tag_Profile_IM_Nick', 'Tag_Profile_IM_Gender', 'Tag_Profile_IM_Birthday']
+        tagList: [
+          "Tag_Profile_IM_Nick",
+          "Tag_Profile_IM_Gender",
+          "Tag_Profile_IM_Birthday",
+        ],
       });
     } catch (error) {
       console.error("TIM: 获取用户资料失败", error);
-      return { code: error.code || -1, data: null, message: error.message || "获取用户资料失败" };
+      return {
+        code: error.code || -1,
+        data: null,
+        message: error.message || "获取用户资料失败",
+      };
     }
   },
   /**
