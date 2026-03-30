@@ -302,24 +302,24 @@ const TIMService = {
       return Promise.reject("message 缺失");
     }
     // 离线推送内容
-    let pushDescription = '';
+    let pushDescription = "";
     if (message.type === TIM.TYPES.MSG_TEXT) {
-      pushDescription = message.payload.text || '';
+      pushDescription = message.payload.text || "";
     } else if (message.type === TIM.TYPES.MSG_IMAGE) {
-      pushDescription = '[图片]';
+      pushDescription = "[图片]";
     } else if (message.type === TIM.TYPES.MSG_VIDEO) {
-      pushDescription = '[视频]';
+      pushDescription = "[视频]";
     } else {
-      pushDescription = '[新消息]';
+      pushDescription = "[新消息]";
     }
     return tim.sendMessage(message, {
       offlinePushInfo: {
-        title: '您有一条新消息',
+        title: "您有一条新消息",
         description: pushDescription,
         extension: JSON.stringify({
-          jumpType: 'im_msg',
+          jumpType: "im_msg",
           entity: {
-            chatType: 'C2C',
+            chatType: "C2C",
             sender: loginState.userID,
           },
         }),
