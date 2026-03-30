@@ -323,6 +323,12 @@ const TIMService = {
             sender: loginState.userID,
           },
         }),
+        androidInfo: {
+          VIVOCategory: "IM",
+          HuaWeiCategory: "IM",
+          HonorImportance: "NORMAL",
+          OPPOChannelID: "IM",
+        },
       },
     });
   },
