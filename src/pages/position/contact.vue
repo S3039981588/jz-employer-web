@@ -76,7 +76,7 @@ const rules = computed(() => ({
     { required: true, message: '请选择联系方式', trigger: 'change' }
   ],
   contactStrategy: [
-    { required: true, message: '请选择策略', trigger: 'change' }
+    { required: !isIMContact.value, message: '请选择策略', trigger: 'change' }
   ],
   contactId: [
     { 
@@ -88,6 +88,18 @@ const rules = computed(() => ({
 }))
 
 const formRef = ref(null)
+
+// 判断是否为IM联系方式
+const isIMContact = computed(() => {
+  if (!formData.contactType) return false
+  
+  // 找到选中的联系方式类型对应的label
+  const selectedType = contactTypeOptions.value.find(item => item.value === formData.contactType)
+  const selectedLabel = selectedType ? selectedType.label : ''
+  
+  // 判断是否为IM
+  return selectedLabel === 'IM' || selectedLabel.toUpperCase() === 'IM'
+})
 
 // 判断是否为单个策略
 const isSingleStrategy = computed(() => {
@@ -116,11 +128,15 @@ const filteredContactList = computed(() => {
 // 是否正在回显数据的标志
 const isEchoing = ref(false)
 
-// 监听联系方式类型变化，切换时清空联系人
+// 监听联系方式类型变化，切换时清空联系人和策略
 watch(() => formData.contactType, (newValue, oldValue) => {
   // 回显数据时不清空
   if (!isEchoing.value && newValue !== oldValue && oldValue !== undefined) {
     formData.contactId = ''
+    // 如果切换到IM，清空策略
+    if (isIMContact.value) {
+      formData.contactStrategy = ''
+    }
   }
 })
 
@@ -202,7 +218,7 @@ const handleSubmit = async () => {
         const submitData = {
           postId: props.item.id,
           contactType: formData.contactType,
-          contactStrategy: formData.contactStrategy,
+          contactStrategy: isIMContact.value ? '' : formData.contactStrategy, // IM联系方式不传策略
           contactId: isSingleStrategy.value ? formData.contactId : '' // 只有单个策略才传contactId
         }
 
@@ -236,8 +252,8 @@ defineExpose({
           </el-select>
         </el-form-item>
 
-        <!-- 策略 -->
-        <el-form-item label="策略" prop="contactStrategy">
+        <!-- 策略（IM联系方式不显示） -->
+        <el-form-item v-if="!isIMContact" label="策略" prop="contactStrategy">
           <el-select v-model="formData.contactStrategy" placeholder="请选择策略">
             <el-option v-for="option in contactStrategyOptions" :key="option.value" :label="option.label"
               :value="option.value" />
