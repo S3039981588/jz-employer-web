@@ -324,10 +324,11 @@ const TIMService = {
           },
         }),
         androidInfo: {
+          OPPOChannelID: "push_oplus_category_service",
           VIVOCategory: "IM",
           HuaWeiCategory: "IM",
           HonorImportance: "NORMAL",
-          OPPOChannelID: "IM",
+          OPPOCategory: "IM",
         },
       },
     });
