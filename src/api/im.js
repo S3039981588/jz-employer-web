@@ -70,3 +70,15 @@ export async function submitQualityMark(data) {
   const res = await request.Post("/order-mark", data);
   return res;
 }
+
+// 获取可转交的账号列表
+export async function getTransferAccountList() {
+  const res = await request.Get("/get-transfer-account-list");
+  return res;
+}
+
+// 转交会话
+export async function transferConversation(data) {
+  const res = await request.Post("/transfer-conversation", data);
+  return res;
+}

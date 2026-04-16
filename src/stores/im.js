@@ -648,6 +648,44 @@ export const useIMStore = defineStore(
       }
     }
 
+    // 从会话列表中删除指定会话
+    function removeConversationFromList(customerImAccount) {
+      try {
+        if (!customerImAccount) {
+          console.warn("客户IM账号不能为空");
+          return false;
+        }
+
+        // 构建会话ID
+        const conversationID = customerImAccount.startsWith("C2C") 
+          ? customerImAccount 
+          : `C2C${customerImAccount}`;
+
+        // 从会话列表中过滤掉该会话
+        const index = conversationList.value.findIndex(
+          (conversation) => conversation.conversationID === conversationID
+        );
+
+        if (index !== -1) {
+          conversationList.value.splice(index, 1);
+          console.log(`已从会话列表中删除会话: ${conversationID}`);
+          
+          // 如果删除的是当前会话，清空当前会话
+          if (currentConversation.value === conversationID) {
+            currentConversation.value = "";
+          }
+          
+          return true;
+        } else {
+          console.warn(`未找到会话: ${conversationID}`);
+          return false;
+        }
+      } catch (error) {
+        console.error("删除会话失败:", error);
+        return false;
+      }
+    }
+
     return {
       // 状态
       isSDKReady,
@@ -681,6 +719,7 @@ export const useIMStore = defineStore(
       sendMessageReadReceipt,
       pinConversation,
       getUserProfile,
+      removeConversationFromList,
       tim: TIMService,
     };
   },

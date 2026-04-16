@@ -16,11 +16,13 @@ import TencentCloudChat from "@tencentcloud/chat";
 import { getPhrases, addPhrase, editPhrase, deletePhrase, getCustomerInfo, getCustomerOrderList } from "@/api/im";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { Star, More, Check, Edit } from "@element-plus/icons-vue";
+import { Switch } from "@element-plus/icons-vue";
 import { useMessageObserver } from "@/composables/useMessageObserver";
 import { useConversation } from "@/composables/useConversation";
 import { useImageLoader } from "@/composables/useImageLoader";
 import { useScroll } from "@/composables/useScroll";
 import QualityMarkDialog from "@/components/QualityMarkDialog.vue";
+import TransferConversationDialog from "@/components/TransferConversationDialog.vue";
 
 import picture from "@/assets/icon/picture.png";
 import phrases from "@/assets/icon/phrases.png";
@@ -1978,6 +1980,9 @@ const editingIndex = ref(-1);
 // 质量标记相关
 const showQualityMarkDialog = ref(false);
 const qualityMarkStatus = ref('质量标记');
+
+// 转交会话相关
+const showTransferDialog = ref(false);
 // 获取职位列表
 const fetchOrderList = () => {
   try {
@@ -2019,6 +2024,33 @@ const handleQualityMarkConfirm = (data) => {
   // 接口调用已在子组件中完成，这里可以做一些额外的处理
   // 例如：刷新会话列表、更新UI等
   fetchOrderList()
+};
+
+// 打开转交对话框
+const openTransferDialog = () => {
+  if (!selectedPersonData.value?.userProfile?.userID) {
+    ElMessage.warning('请先选择一个会话');
+    return;
+  }
+  showTransferDialog.value = true;
+};
+
+// 处理转交确认
+const handleTransferConfirm = async (data) => {
+  console.log('转交成功:', data);
+  ElMessage.success(`已成功转交给 ${data.toAccount.nickname}`);
+  
+  // 清空当前选中的会话
+  selectedPersonData.value = null;
+  messages.value = [];
+  
+  // 如果需要删除会话，从会话列表中移除
+  if (data.shouldRemoveConversation && data.customerAccount) {
+    imStore.removeConversationFromList(data.customerAccount);
+  } else {
+    // 否则刷新会话列表
+    await imStore.getMergedConversationList();
+  }
 };
 
 // 获取常用语列表
@@ -2759,8 +2791,15 @@ watch(conversationList, () => {
             <span class="header-name">欢迎使用杭州轻职科技招聘系统</span>
           </div>
           <div class="header-right">
-            <!-- 预留操作按钮区 -->
-            <!-- <el-button icon="el-icon-more" circle /> -->
+            <!-- 转交按钮 -->
+            <el-button 
+              v-if="selectedPersonData" 
+              type="primary" 
+              @click="openTransferDialog"
+              :icon="Switch"
+            >
+              转交
+            </el-button>
           </div>
         </div>
 
@@ -3012,6 +3051,14 @@ watch(conversationList, () => {
     <!-- 质量标记对话框 -->
     <QualityMarkDialog v-model="showQualityMarkDialog" :user-id="selectedPersonData?.userProfile?.userID"
       @confirm="handleQualityMarkConfirm" />
+    
+    <!-- 转交会话对话框 -->
+    <TransferConversationDialog 
+      v-model="showTransferDialog" 
+      :customer-im-account="selectedPersonData?.userProfile?.userID"
+      :conversation-i-d="selectedPersonData?.conversationID"
+      @confirm="handleTransferConfirm" 
+    />
   </div>
 </template>
 
