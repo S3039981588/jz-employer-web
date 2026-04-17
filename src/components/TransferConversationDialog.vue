@@ -21,11 +21,23 @@
             @click.stop="selectAccount(account)"
           >
             <div class="account-info">
-              <el-avatar :size="40" :src="account.avatar">
-                {{ account.name?.charAt(0) }}
-              </el-avatar>
+              <div class="avatar-wrapper">
+                <el-avatar :size="40" :src="account.avatar">
+                  {{ account.name?.charAt(0) }}
+                </el-avatar>
+                <span 
+                  class="status-dot" 
+                  :class="{ online: account.status, offline: !account.status }"
+                  :title="account.status ? '在线' : '离线'"
+                />
+              </div>
               <div class="account-details">
-                <div class="account-name">{{ account.nickname }}</div>
+                <div class="account-name">
+                  {{ account.nickname }}
+                  <span class="status-text" :class="{ online: account.status }">
+                    {{ account.status ? '在线' : '离线' }}
+                  </span>
+                </div>
               </div>
             </div>
           </el-radio>
@@ -37,6 +49,17 @@
         description="暂无可转交的账号"
         :image-size="100"
       />
+
+      <div v-if="selectedAccount" class="remark-section">
+        <el-input
+          v-model="remark"
+          type="textarea"
+          :rows="3"
+          placeholder="请填写转交原因（必填）"
+          maxlength="200"
+          show-word-limit
+        />
+      </div>
     </div>
 
     <template #footer>
@@ -45,7 +68,7 @@
         <el-button
           type="primary"
           @click="handleConfirm"
-          :disabled="!selectedAccount"
+          :disabled="!selectedAccount || !remark.trim()"
           :loading="loading"
         >
           确认
@@ -86,6 +109,7 @@ const dialogVisible = computed({
 
 const accountList = ref([]);
 const selectedAccount = ref(null);
+const remark = ref('');
 const loading = ref(false);
 
 // 选择账号
@@ -115,11 +139,17 @@ const handleConfirm = async () => {
     return;
   }
 
+  if (!remark.value || !remark.value.trim()) {
+    ElMessage.warning('请填写转交原因');
+    return;
+  }
+
   loading.value = true;
   try {
     const params = {
       toAccount: selectedAccount.value.id,
       customerAccount: props.customerImAccount,
+      remark: remark.value.trim()
       // conversationID: props.conversationID
     };
 
@@ -129,7 +159,7 @@ const handleConfirm = async () => {
       emit('confirm', {
         toAccount: selectedAccount.value,
         customerAccount: props.customerImAccount,
-        shouldRemoveConversation: true // 标记需要删除会话
+        shouldRemoveConversation: false // 转交成功后不删除会话
       });
       handleClose();
     } else {
@@ -146,6 +176,7 @@ const handleConfirm = async () => {
 // 关闭对话框
 const handleClose = () => {
   selectedAccount.value = null;
+  remark.value = '';
   dialogVisible.value = false;
 };
 
@@ -166,6 +197,7 @@ watch(dialogVisible, (val) => {
     display: flex;
     flex-direction: column;
     gap: 12px;
+    margin-bottom: 16px;
 
     .account-item {
       padding: 12px;
@@ -200,6 +232,28 @@ watch(dialogVisible, (val) => {
         align-items: center;
         gap: 12px;
 
+        .avatar-wrapper {
+          position: relative;
+
+          .status-dot {
+            position: absolute;
+            bottom: 2px;
+            right: 2px;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            border: 2px solid #fff;
+            
+            &.online {
+              background-color: #67c23a;
+            }
+            
+            &.offline {
+              background-color: #909399;
+            }
+          }
+        }
+
         .account-details {
           flex: 1;
           display: flex;
@@ -210,6 +264,27 @@ watch(dialogVisible, (val) => {
             font-size: 15px;
             font-weight: 500;
             color: var(--el-text-color-primary);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+
+            .status-text {
+              font-size: 12px;
+              font-weight: normal;
+              color: var(--el-text-color-secondary);
+              
+              &.online {
+                color: #67c23a;
+              }
+            }
+          }
+
+          .account-remark {
+            font-size: 13px;
+            color: var(--el-text-color-secondary);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
           }
 
           .account-role {
@@ -219,6 +294,12 @@ watch(dialogVisible, (val) => {
         }
       }
     }
+  }
+
+  .remark-section {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--el-border-color-lighter);
   }
 }
 

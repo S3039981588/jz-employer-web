@@ -394,6 +394,7 @@ const handleSelectPerson = async (person) => {
             // 更新业务客户信息（手机号等）
             if (customerInfo) {
               selectedPersonData.value.userProfile.phone = customerInfo.phone || customerInfo.mobile || '';
+              selectedPersonData.value.userProfile.remark = customerInfo.remark || '';
             }
           }
 
@@ -2784,6 +2785,9 @@ watch(conversationList, () => {
                 <!-- <span v-if="selectedPersonData.userProfile.selfSignature?.age">·
                   {{ selectedPersonData.userProfile.selfSignature.age }}岁</span> -->
                 <span v-if="selectedPersonData.userProfile.phone">{{ selectedPersonData.userProfile.phone }}</span>
+                <span v-if="selectedPersonData.userProfile.remark" class="remark-text">
+                  · {{ selectedPersonData.userProfile.remark }}
+                </span>
               </div>
             </div>
           </div>
