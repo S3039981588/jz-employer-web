@@ -2040,11 +2040,11 @@ const openTransferDialog = () => {
 const handleTransferConfirm = async (data) => {
   console.log('转交成功:', data);
   ElMessage.success(`已成功转交给 ${data.toAccount.nickname}`);
-  
+
   // 清空当前选中的会话
   selectedPersonData.value = null;
   messages.value = [];
-  
+
   // 如果需要删除会话，从会话列表中移除
   if (data.shouldRemoveConversation && data.customerAccount) {
     imStore.removeConversationFromList(data.customerAccount);
@@ -2776,7 +2776,8 @@ watch(conversationList, () => {
           <div class="header-left" v-if="selectedPersonData">
             <div class="header-info">
               <div class="header-name">
-                {{ selectedPersonData.userProfile.nick }}
+                {{ selectedPersonData.userProfile.remark ? selectedPersonData.userProfile.remark :
+                  selectedPersonData.userProfile.nick }}
               </div>
               <div class="header-meta">
                 <!-- <span v-if="selectedPersonData.userProfile.selfSignature?.gender">{{
@@ -2785,9 +2786,9 @@ watch(conversationList, () => {
                 <!-- <span v-if="selectedPersonData.userProfile.selfSignature?.age">·
                   {{ selectedPersonData.userProfile.selfSignature.age }}岁</span> -->
                 <span v-if="selectedPersonData.userProfile.phone">{{ selectedPersonData.userProfile.phone }}</span>
-                <span v-if="selectedPersonData.userProfile.remark" class="remark-text">
+                <!-- <span v-if="selectedPersonData.userProfile.remark" class="remark-text">
                   · {{ selectedPersonData.userProfile.remark }}
-                </span>
+                </span> -->
               </div>
             </div>
           </div>
@@ -2796,12 +2797,7 @@ watch(conversationList, () => {
           </div>
           <div class="header-right">
             <!-- 转交按钮 -->
-            <el-button 
-              v-if="selectedPersonData" 
-              type="primary" 
-              @click="openTransferDialog"
-              :icon="Switch"
-            >
+            <el-button v-if="selectedPersonData" type="primary" @click="openTransferDialog" :icon="Switch">
               转交
             </el-button>
           </div>
@@ -3055,14 +3051,11 @@ watch(conversationList, () => {
     <!-- 质量标记对话框 -->
     <QualityMarkDialog v-model="showQualityMarkDialog" :user-id="selectedPersonData?.userProfile?.userID"
       @confirm="handleQualityMarkConfirm" />
-    
+
     <!-- 转交会话对话框 -->
-    <TransferConversationDialog 
-      v-model="showTransferDialog" 
+    <TransferConversationDialog v-model="showTransferDialog"
       :customer-im-account="selectedPersonData?.userProfile?.userID"
-      :conversation-i-d="selectedPersonData?.conversationID"
-      @confirm="handleTransferConfirm" 
-    />
+      :conversation-i-d="selectedPersonData?.conversationID" @confirm="handleTransferConfirm" />
   </div>
 </template>
 
