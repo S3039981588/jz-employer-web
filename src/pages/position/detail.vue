@@ -26,8 +26,9 @@
         </el-form-item>
 
         <el-form-item label="职位描述" prop="postDesc">
-          <el-input :disabled="type === 'view'" v-model="formData.postDesc" type="textarea" :rows="6"
+          <el-input v-if="type !== 'view'" v-model="formData.postDesc" type="textarea" :rows="6"
             placeholder="请详细描述职位的责任和工作内容" maxlength="1000" />
+          <div v-else class="rich-text-view is-disabled" v-html="formData.postDesc"></div>
         </el-form-item>
 
         <el-form-item label="职位要求" prop="postRequire">
@@ -108,6 +109,7 @@ const secondCateList = ref([]);
 const salaryUnitList = ref([]);
 const salarySettlementWayList = ref([]);
 const sexList = ref([]);
+
 
 const formData = reactive({
   cate: "",
@@ -468,6 +470,7 @@ onMounted(async () => {
 });
 </script>
 
+
 <style lang="scss" scoped>
 .position-detail-container {
   padding: 24px;
@@ -551,6 +554,21 @@ onMounted(async () => {
       font-size: 12px;
       color: #909399;
       margin-top: 4px;
+    }
+
+    .rich-text-view {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #dcdfe6;
+      border-radius: 4px;
+      min-height: 100px;
+      line-height: 1.8;
+
+      &.is-disabled {
+        background-color: #f5f7fa;
+        color: #a8abb2;
+        cursor: not-allowed;
+      }
     }
 
     .form-actions {
