@@ -18,6 +18,8 @@ export const useIMStore = defineStore(
     const userSig = ref("");
     const userID = ref("");
     const newMessageList = ref([]);
+    // 客户备注映射 { customerImAccount: remark }
+    const customerRemarks = ref({});
 
     // 计算属性
     const currentMessages = computed(
@@ -254,6 +256,7 @@ export const useIMStore = defineStore(
       userSig.value = "";
       userID.value = "";
       newMessageList.value = [];
+      customerRemarks.value = {};
       // 清理事件监听
       if (eventRegistered) {
         unregisterEvents();
@@ -648,6 +651,20 @@ export const useIMStore = defineStore(
       }
     }
 
+    // 设置全量备注映射
+    function setCustomerRemarks(map) {
+      customerRemarks.value = map && typeof map === "object" ? { ...map } : {};
+    }
+
+    // 更新单个客户备注（本地）
+    function updateCustomerRemarkLocal(customerImAccount, remark) {
+      if (!customerImAccount) return;
+      customerRemarks.value = {
+        ...customerRemarks.value,
+        [customerImAccount]: remark || "",
+      };
+    }
+
     // 从会话列表中删除指定会话
     function removeConversationFromList(customerImAccount) {
       try {
@@ -698,6 +715,7 @@ export const useIMStore = defineStore(
       userSig,
       userID,
       newMessageList,
+      customerRemarks,
 
       // 计算属性
       currentMessages,
@@ -720,6 +738,8 @@ export const useIMStore = defineStore(
       pinConversation,
       getUserProfile,
       removeConversationFromList,
+      setCustomerRemarks,
+      updateCustomerRemarkLocal,
       tim: TIMService,
     };
   },

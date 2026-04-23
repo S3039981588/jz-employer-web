@@ -82,3 +82,15 @@ export async function transferConversation(data) {
   const res = await request.Post("/transfer-conversation", data);
   return res;
 }
+
+// 设置客户备注
+export async function setCustomerRemark(data) {
+  const res = await request.Post("/set-remark", data);
+  return res;
+}
+
+// 获取所有客户备注（返回 map: { customerImAccount: remark }）
+export async function getCustomerRemarks() {
+  const res = await request.Get("/get-customer-remarks");
+  return res;
+}

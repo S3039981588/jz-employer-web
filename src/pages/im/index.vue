@@ -13,7 +13,7 @@ import { useIMStore } from "@/stores/im";
 import { useAppStore } from "@/stores/appStore";
 import { storeToRefs } from "pinia";
 import TencentCloudChat from "@tencentcloud/chat";
-import { getPhrases, addPhrase, editPhrase, deletePhrase, getCustomerInfo, getCustomerOrderList } from "@/api/im";
+import { getPhrases, addPhrase, editPhrase, deletePhrase, getCustomerInfo, getCustomerOrderList, setCustomerRemark, getCustomerRemarks } from "@/api/im";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { Star, More, Check, Edit } from "@element-plus/icons-vue";
 import { Switch } from "@element-plus/icons-vue";
@@ -30,7 +30,7 @@ import phrases from "@/assets/icon/phrases.png";
 const route = useRoute();
 const appStore = useAppStore();
 const imStore = useIMStore();
-const { conversationList, newMessageList } = storeToRefs(imStore);
+const { conversationList, newMessageList, customerRemarks } = storeToRefs(imStore);
 const pinnedConversations = ref(new Set()); // 添加置顶会话集合
 let readReceiptInterval; // 声明定时器变量
 
@@ -2266,6 +2266,7 @@ onMounted(() => {
   }, 200);
 
   getPhrasesList();
+  fetchCustomerRemarks();
 
   // 添加拖拽事件监听
   const chatContainer = document.querySelector(".chat-container");
@@ -2418,6 +2419,59 @@ const togglePinConversation = async (conversation) => {
 const handleCommand = async (command, conversation, event) => {
   if (command === "pin") {
     await togglePinConversation(conversation);
+  } else if (command === "remark") {
+    await handleSetRemark(conversation);
+  }
+};
+
+// 拉取所有客户备注并同步到 store
+const fetchCustomerRemarks = async () => {
+  try {
+    const res = await getCustomerRemarks();
+    if (res.code === 200) {
+      imStore.setCustomerRemarks(res.data || {});
+    }
+  } catch (e) {
+    console.error("获取客户备注失败:", e);
+  }
+};
+
+// 设置客户备注
+const handleSetRemark = async (conversation) => {
+  const userID = conversation?.userProfile?.userID;
+  if (!userID) {
+    ElMessage.warning("无效的会话");
+    return;
+  }
+  const currentRemark = customerRemarks.value?.[userID] || "";
+  try {
+    const { value } = await ElMessageBox.prompt("请输入备注名称", "设置备注", {
+      confirmButtonText: "确定",
+      cancelButtonText: "取消",
+      inputValue: currentRemark,
+      inputPlaceholder: "请输入备注（留空则清除备注）",
+      inputValidator: (val) => {
+        if (val && val.length > 20) return "备注不能超过20个字符";
+        return true;
+      },
+    });
+    const remark = (value || "").trim();
+    const res = await setCustomerRemark({ customerAccount: userID, remark });
+    if (res.code === 200) {
+      imStore.updateCustomerRemarkLocal(userID, remark);
+      // 同步更新当前选中会话的显示
+      if (selectedPersonData.value?.userProfile?.userID === userID) {
+        selectedPersonData.value.userProfile.remark = remark;
+      }
+      ElMessage.success(remark ? "备注设置成功" : "备注已清除");
+    } else {
+      ElMessage.error(res.msg || "备注设置失败");
+    }
+  } catch (e) {
+    // 用户取消或异常
+    if (e && e !== "cancel" && e !== "close") {
+      console.error("设置备注失败:", e);
+    }
   }
 };
 
@@ -2555,9 +2609,12 @@ const processedConversationList = computed(() => {
   if (!Array.isArray(conversationList.value)) return [];
 
   return conversationList.value.map((conversation) => {
-    // 预处理昵称截取，避免模板中重复计算
+    // 优先使用业务备注，其次使用 IM 昵称
+    const userID = conversation.userProfile.userID;
+    const remark = customerRemarks.value?.[userID] || "";
     const nick = conversation.userProfile.nick;
-    const displayName = nick?.length > 15 ? nick.slice(0, 15) + "..." : nick;
+    const rawName = remark || nick || userID;
+    const displayName = rawName?.length > 15 ? rawName.slice(0, 15) + "..." : rawName;
 
     // 预处理最后消息显示
     const lastMessageText =
@@ -2571,10 +2628,11 @@ const processedConversationList = computed(() => {
     return {
       ...conversation,
       displayName,
+      remark,
       lastMessageText,
       timeDisplay,
       // 添加一个稳定的key用于Vue的diff算法优化
-      _renderKey: `${conversation.userProfile.userID}_${conversation.unreadCount}_${conversation.isPinned}`,
+      _renderKey: `${userID}_${conversation.unreadCount}_${conversation.isPinned}_${remark}`,
     };
   });
 });
@@ -2696,6 +2754,12 @@ watch(conversationList, () => {
                               conversation.isPinned ? "取消置顶" : "置顶"
                             }}</span>
                           </el-dropdown-item>
+                          <el-dropdown-item :command="'remark'">
+                            <el-icon>
+                              <Edit />
+                            </el-icon>
+                            <span>{{ conversation.remark ? "修改备注" : "设置备注" }}</span>
+                          </el-dropdown-item>
                         </el-dropdown-menu>
                       </template>
                     </el-dropdown>
@@ -2748,6 +2812,12 @@ watch(conversationList, () => {
                               conversation.isPinned ? "取消置顶" : "置顶"
                             }}</span>
                           </el-dropdown-item>
+                          <el-dropdown-item :command="'remark'">
+                            <el-icon>
+                              <Edit />
+                            </el-icon>
+                            <span>{{ conversation.remark ? "修改备注" : "设置备注" }}</span>
+                          </el-dropdown-item>
                         </el-dropdown-menu>
                       </template>
                     </el-dropdown>
@@ -2776,8 +2846,9 @@ watch(conversationList, () => {
           <div class="header-left" v-if="selectedPersonData">
             <div class="header-info">
               <div class="header-name">
-                {{ selectedPersonData.userProfile.remark ? selectedPersonData.userProfile.remark :
-                  selectedPersonData.userProfile.nick }}
+                {{ customerRemarks?.[selectedPersonData.userProfile.userID]
+                  || selectedPersonData.userProfile.remark
+                  || selectedPersonData.userProfile.nick }}
               </div>
               <div class="header-meta">
                 <!-- <span v-if="selectedPersonData.userProfile.selfSignature?.gender">{{
