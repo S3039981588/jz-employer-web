@@ -1,29 +1,82 @@
-# u-recruit-home
+# jz-employer-web
 
-This template should help get you started developing with Vue 3 in Vite.
+兼职招聘平台雇主端 Web 管理后台。
 
-## Recommended IDE Setup
+## 项目定位
 
-[VSCode](https://code.visualstudio.com/) + [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur).
+这是面向企业招聘方/雇主方的前端项目，用于管理招聘业务中的职位、简历、沟通、账号和认证流程。
 
-## Customize configuration
+核心模块：
 
-See [Vite Configuration Reference](https://vite.dev/config/).
+- 登录、注册与登录态维护
+- 企业/个人认证流程
+- 首页数据看板
+- 职位管理与职位详情
+- 简历管理
+- IM 沟通中心
+- 积分与消费记录
+- 反馈管理
+- 用户资料、子账号、安全设置、联系人管理
+- 隐私政策与用户协议页面
 
-## Project Setup
+## 技术栈
+
+- Vue 3
+- Vite
+- Vue Router
+- Pinia
+- Element Plus
+- UnoCSS
+- Alova
+- Tencent Cloud Chat SDK
+
+## 本地开发
+
+安装依赖：
 
 ```sh
 pnpm install
 ```
 
-### Compile and Hot-Reload for Development
+启动开发环境：
 
 ```sh
 pnpm dev
 ```
 
-### Compile and Minify for Production
+生产构建：
 
 ```sh
 pnpm build
 ```
+
+本地预览构建结果：
+
+```sh
+pnpm preview
+```
+
+## 目录结构
+
+```text
+src/
+  api/          后端接口封装
+  assets/       静态资源
+  components/   通用业务组件
+  composables/  组合式逻辑
+  layout/       页面布局
+  pages/        页面模块
+  router/       路由与访问控制
+  stores/       全局状态
+  styles/       全局样式
+  utils/        请求、IM、下载、加解密等工具
+```
+
+## 部署
+
+项目已包含 Docker 与 Nginx 相关配置，可根据目标环境调整：
+
+- `Dockerfile`
+- `docker-compose.yml`
+- `nginx.conf`
+- `nginx_main.conf`
